@@ -326,6 +326,32 @@ function toast(kind, text, key){
   clearTimeout(toastT);
   toastT = setTimeout(() => { $toast.classList.remove('on'); toastKey=''; }, kind==='er'?2600:1600);
   if (kind==='er') try{ navigator.vibrate && navigator.vibrate([60,40,60]); }catch(e){}
+  if (scanning) pend = (pend==='er' || kind==='er') ? 'er' : 'ok';
+}
+
+/* ---------- sounds (scanner-style beeps, Web Audio, no files) ---------- */
+let actx = null, scanning = false, pend = null;
+function audio(){
+  try { actx = actx || new (window.AudioContext||window.webkitAudioContext)(); if (actx.state==='suspended') actx.resume(); } catch(e){}
+  return actx;
+}
+['pointerdown','keydown','touchend'].forEach(t => addEventListener(t, audio, {capture:true, passive:true}));
+function tone(f, t0, d, type='square', vol=.12){
+  const a = actx, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, a.currentTime+t0);
+  g.gain.linearRampToValueAtTime(vol, a.currentTime+t0+.005);
+  g.gain.setValueAtTime(vol, a.currentTime+t0+d-.015);
+  g.gain.linearRampToValueAtTime(0, a.currentTime+t0+d);
+  o.connect(g).connect(a.destination); o.start(a.currentTime+t0); o.stop(a.currentTime+t0+d+.02);
+}
+function snd(kind){
+  const a = audio(); if (!a) return;
+  try {
+    if (kind==='ok') tone(2400, 0, .09, 'square', .08);                       // short scanner beep
+    else if (kind==='done') { tone(1600, 0, .08, 'square', .08); tone(2400, .1, .14, 'square', .08); } // count full / put done
+    else { tone(240, 0, .16, 'sawtooth', .14); tone(240, .22, .16, 'sawtooth', .14); }                // error buzz
+  } catch(e){}
 }
 
 /* ---------- flow ---------- */
@@ -370,6 +396,15 @@ function addUnit(n=1, scanned=false){
   render();
 }
 function scan(raw){
+  const before = S.view;
+  scanning = true; pend = null;
+  try { scan0(raw); } finally { scanning = false; }
+  if (!pend) return;
+  // two-tone when a pick line is complete or units went into the tote
+  const full = S.view==='item' && S.count>0 && S.count===task().qty;
+  snd(pend==='ok' && (full || (before==='put' && S.view!=='put')) ? 'done' : pend);
+}
+function scan0(raw){
   const code = norm(raw); if (!code) return;
   const v = S.view;
   if (v==='goto'){
