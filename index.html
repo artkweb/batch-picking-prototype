@@ -166,7 +166,7 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .vf i{position:absolute;left:30px;right:30px;height:3px;background:#34d399;border-radius:2px;top:10%;animation:scan 1.6s ease-in-out infinite alternate}
 @keyframes scan{to{top:88%}}
 .ctgt{margin:0 16px 12px;padding:12px 16px 14px;border-radius:12px;background:rgba(255,255,255,.08);text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
-.ctgt .ck{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9cc7c3}
+.ctgt .ck{font-size:16px;font-weight:500;color:#9cc7c3}
 .ctgt .cv{font-weight:700;line-height:1.05;color:#fff;letter-spacing:-.01em;overflow-wrap:anywhere}
 .ctgt .ci{display:flex;align-items:center;gap:12px;margin:2px 0}
 .ctgt .ci img{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
@@ -746,9 +746,9 @@ function camTarget(){
   const v = S.view;
   if (v==='goto') return {k:'bin', html:`<div class="ck">Bin</div><div class="cv" style="font-size:44px">${esc(cur().bin)}</div><div class="cs">Zone ${esc(cur().zone)}</div>`};
   if (v==='put'){ const tk = task(), c = C[tk.c];
-    return {k:'put', html:`<div class="ck">${c.kind==='BOX'?'Box':'Tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Put ${tk.qty} • Order ${esc(c.order)}</div>`}; }
+    return {k:'put', html:`<div class="ck">Put ${tk.qty} into ${c.kind==='BOX'?'box':'tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Order ${esc(c.order)}</div>`}; }
   if (v==='item'){ const tk = task(), p = P[tk.pid];
-    return {k:'item', html:`<div class="ck">Item</div><div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="cs"><b>${S.count} of ${tk.qty}</b> scanned</div>`}; }
+    return {k:'item', html:`<div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="cs"><b>${tk.qty-S.count}</b> left to scan</div>`}; }
   if (v==='reverify'){ const tot = rvLines().reduce((n,l)=>n+l.qty,0), got = rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0);
     return {k:'rv', html:`<div class="ck">Re-verify</div><div class="cv" style="font-size:32px">${esc(C[S.rv.c].label)}</div><div class="cs"><b>${got} of ${tot}</b> verified</div>`}; }
   return {k:'', html:''};
@@ -779,7 +779,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04b • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04c • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
