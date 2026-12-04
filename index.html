@@ -165,9 +165,9 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .vf{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,82%);height:180px;border:2px solid #fff;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2000px rgba(13,31,37,.45);z-index:1;pointer-events:none}
 .vf i{position:absolute;left:30px;right:30px;height:3px;background:#34d399;border-radius:2px;top:10%;animation:scan 1.6s ease-in-out infinite alternate}
 @keyframes scan{to{top:88%}}
-.vf.hit{animation:vfhit 1.5s ease-out}
+.vf.hit{animation:vfhit 3s ease-out}
 .vf.hit i{visibility:hidden}
-@keyframes vfhit{0%{border-color:#34d399;background:rgba(52,211,153,.28)}70%{border-color:#34d399;background:rgba(52,211,153,.08)}100%{border-color:#fff;background:transparent}}
+@keyframes vfhit{0%{border-color:#34d399;background:rgba(52,211,153,.28)}85%{border-color:#34d399;background:rgba(52,211,153,.08)}100%{border-color:#fff;background:transparent}}
 .sim{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 16px}
 .sim button{border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:8px 14px;font-size:13px;color:#fff}
 .sim button.good{border-color:#34d399}
@@ -751,7 +751,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again</p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04 • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
 }
 function camFallback(){
@@ -772,9 +772,9 @@ function onDecode(txt){
   const held = txt===lastTxt && now-lastSeen < 1500;   // same code still in view
   if (txt===lastTxt) lastSeen = now;
   if (now < lockUntil || held) return;
-  lastTxt = txt; lastSeen = now; lastAt = now; lockUntil = now + 1500;
+  lastTxt = txt; lastSeen = now; lastAt = now; lockUntil = now + 3000;
   const vf = document.querySelector('#cam .vf');
-  if (vf){ vf.classList.remove('hit'); void vf.offsetWidth; vf.classList.add('hit'); setTimeout(() => vf.classList.remove("hit"), 1500); }
+  if (vf){ vf.classList.remove('hit'); void vf.offsetWidth; vf.classList.add('hit'); setTimeout(() => vf.classList.remove("hit"), 3000); }
   doScan(txt);
 }
 function doScan(raw){
