@@ -165,6 +165,15 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .vf{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,82%);height:180px;border:2px solid #fff;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2000px rgba(13,31,37,.45);z-index:1;pointer-events:none}
 .vf i{position:absolute;left:30px;right:30px;height:3px;background:#34d399;border-radius:2px;top:10%;animation:scan 1.6s ease-in-out infinite alternate}
 @keyframes scan{to{top:88%}}
+.ctgt{margin:0 16px 12px;padding:12px 16px 14px;border-radius:12px;background:rgba(255,255,255,.08);text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ctgt .ck{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9cc7c3}
+.ctgt .cv{font-weight:700;line-height:1.05;color:#fff;letter-spacing:-.01em;overflow-wrap:anywhere}
+.ctgt .ci{display:flex;align-items:center;gap:12px;margin:2px 0}
+.ctgt .ci img{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
+.ctgt .cs{font-size:16px;color:#dfeaec}
+.ctgt .cs b{font-size:22px;color:#fff}
+.ctgt.new{animation:tgtnew 1.6s ease-out}
+@keyframes tgtnew{0%,40%{background:var(--main);box-shadow:0 0 0 3px #34d399}100%{background:rgba(255,255,255,.08);box-shadow:none}}
 .vf.hit{animation:vfhit 3s ease-out}
 .vf.hit i{visibility:hidden}
 @keyframes vfhit{0%{border-color:#34d399;background:rgba(52,211,153,.28)}85%{border-color:#34d399;background:rgba(52,211,153,.08)}100%{border-color:#fff;background:transparent}}
@@ -732,6 +741,25 @@ function camStatus(){
   if (v==='reverify') return `${rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0)} of ${rvLines().reduce((n,l)=>n+l.qty,0)} verified`;
   return 'Point the camera at the barcode';
 }
+// Big "what to scan now" block at the top of the camera screen
+function camTarget(){
+  const v = S.view;
+  if (v==='goto') return {k:'bin', html:`<div class="ck">Bin</div><div class="cv" style="font-size:44px">${esc(cur().bin)}</div><div class="cs">Zone ${esc(cur().zone)}</div>`};
+  if (v==='put'){ const tk = task(), c = C[tk.c];
+    return {k:'put', html:`<div class="ck">${c.kind==='BOX'?'Box':'Tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Put ${tk.qty} • Order ${esc(c.order)}</div>`}; }
+  if (v==='item'){ const tk = task(), p = P[tk.pid];
+    return {k:'item', html:`<div class="ck">Item</div><div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="cs"><b>${S.count} of ${tk.qty}</b> scanned</div>`}; }
+  if (v==='reverify'){ const tot = rvLines().reduce((n,l)=>n+l.qty,0), got = rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0);
+    return {k:'rv', html:`<div class="ck">Re-verify</div><div class="cv" style="font-size:32px">${esc(C[S.rv.c].label)}</div><div class="cs"><b>${got} of ${tot}</b> verified</div>`}; }
+  return {k:'', html:''};
+}
+let camK = '';
+function paintTarget(){
+  const el = document.getElementById('camTgt'); if (!el) return;
+  const t = camTarget(); el.innerHTML = t.html;
+  if (camK && t.k !== camK){ el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }   // highlight when the task switches (item → tote)
+  camK = t.k;
+}
 function simCodes(){
   const v = S.view;
   if (v==='goto') return [[cur().bin,1], ...S.stops.filter(x=>x!==cur()).slice(0,1).map(x=>[x.bin,0])];
@@ -743,16 +771,17 @@ function simCodes(){
 function openCam(){
   camOpen = true; $cam.hidden = false;
   $cam.innerHTML = `<div class="camv">${sb(true)}<div class="hdr plain" style="background:transparent"><button class="sq" data-cam="close" style="background:transparent;border-color:rgba(255,255,255,.3);color:#fff" aria-label="Close">${I.x}</button><h1 style="color:#fff">${camTitle()}</h1></div>
+  <div id="camTgt" class="ctgt"></div>
   <div class="camwrap"><div id="reader"></div><div class="vf"><i></i></div></div>
-  <p id="camStat" style="text-align:center;margin:12px 16px;font-size:15px;font-weight:500">${esc(camStatus())}</p>
-  <div id="camFb" style="padding-bottom:24px"><p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Starting camera…</p></div>${home(true)}</div>`;
+  <div id="camFb" style="padding:12px 0 24px"><p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Starting camera…</p></div>${home(true)}</div>`;
   loadLib().then(() => {
     if (!camOpen) return;
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04 • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04b • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
+  camK = ''; paintTarget();
 }
 function camFallback(){
   qr = null;
@@ -785,7 +814,7 @@ function doScan(raw){
   const toPut = (before==='item' || before==='teal') && S.view==='put';   // all units scanned: keep the camera on for the tote label
   if ((S.view!==before && !toPut) || full){ closeCam(); return; }
   if (toPut){ const h = document.querySelector('#cam h1'); if (h) h.textContent = camTitle(); }
-  const st = document.getElementById('camStat'); if (st) st.textContent = camStatus();
+  paintTarget();
   const sim = document.querySelector('#camFb .sim'); if (sim) camFallback();
 }
 $cam.addEventListener('click', e => {
