@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batch Test Labels</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a print sheet for warehouse testing
+   IDEA real shelf, tote and product labels, cut-out ready
+   PICTURE the labels themselves, big scannable barcodes
+   COLOUR white paper, ink #0e3c4d, SKULabs teal for the section bars only
+   TYPE Readex Pro
+   LAYOUT 2-column label grid on paper and laptop, 1 column on phone */
+:root{color-scheme:light;--ink:#0e3c4d;--text:#3c6270;--main:#2b7673;--line:#cfd8da}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 "Readex Pro",system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px max(16px,4vw) 48px}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}
+.intro{color:var(--text);margin:0 0 16px;max-width:640px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}
+.btn{height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--main);background:var(--main);color:#fff;font:500 15px "Readex Pro",sans-serif;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.btn.out{background:#fff;color:var(--main)}
+h2{font-size:15px;font-weight:600;background:var(--main);color:#fff;padding:6px 12px;border-radius:4px;margin:28px 0 12px;break-after:avoid}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lab{border:1.5px dashed var(--line);border-radius:8px;padding:14px 14px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;break-inside:avoid;text-align:center}
+.lab .k{font-size:12px;color:var(--text);font-weight:500}
+.lab .big{font-size:30px;font-weight:700;line-height:1.05}
+.lab .nm{font-size:16px;font-weight:600;line-height:1.2}
+.lab svg{max-width:100%;height:auto}
+.note{font-size:13px;color:var(--text);margin-top:28px}
+@media (max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+@media print{.bar,.intro .scr{display:none}.wrap{padding:0}h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}.lab{border-color:#999}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Test labels: batch #503-0279696</h1>
+  <p class="intro">Print this page and stick the labels on shelves and totes, or keep it open on a second screen and scan from it. Works with a hardware scanner and with the camera in the prototype.</p>
+  <div class="bar"><button class="btn" id="pr">Print labels</button><a class="btn out" href="./">Open the prototype</a></div>
+
+  <h2>Bins: put on the shelves</h2>
+  <div class="grid" id="bins"></div>
+  <h2>Totes: put on the totes / box</h2>
+  <div class="grid" id="totes"></div>
+  <h2>Products: put on the items</h2>
+  <div class="grid" id="items"></div>
+
+  <p class="note">D-01-01-A and F-02-01-A are extra-stock bins: they show up only after an Issue (Item missing, Damaged, Bin empty) moves items there. Three product codes in the sample data are not valid EAN-13, so they are printed as Code 128; scanners read the same digits.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+{
+const bins = [['A-01-02-B','Zone A','Stop 1'],['B-03-01-A','Zone B','Stop 2'],['D-01-01-B','Zone D','Stop 3'],['D-01-01-A','Zone D','Extra stock: Aero'],['F-02-01-A','Zone F','Extra stock: Trailhead']];
+const totes = [['TOTE-1','Tote #1','Order #138-1901'],['TOTE-2','Tote #2','Order #138-1902'],['TOTE-3','Tote #3','Order #138-1903'],['TOTE-4','Tote #4','Order #138-1904'],['YELLOW-BOX','Yellow box','Order #138-1905']];
+const items = [['4006381333931','Aero Wireless Headphones','AERO-HP-220'],['7350001234567','Trailhead 40L Backpack','TRL-BP-040'],['5702017424485','LEGO Architecture Skyline','LGO-21044-SKY'],['4750118842907','The Videographer Snowboard','119070005']];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ean = c => { const d=c.split('').map(Number); let s=0; for(let i=0;i<12;i++) s+=d[i]*(i%2?3:1); return c.length===13 && (10-s%10)%10===d[12]; };
+function fill(id, list, top){
+  const el = document.getElementById(id);
+  el.innerHTML = list.map((r,i) => `<div class="lab">${top(r)}<svg id="${id}${i}"></svg></div>`).join('');
+  list.forEach((r,i) => {
+    const fmt = id==='items' && ean(r[0]) ? 'EAN13' : 'CODE128';
+    try { JsBarcode('#'+id+i, r[0], {format:fmt, height:id==='items'?70:80, width:2, fontSize:16, margin:6, font:'Readex Pro', lineColor:'#000'}); }
+    catch(e){ document.getElementById(id+i).outerHTML = `<p>${esc(r[0])}</p>`; }
+  });
+}
+if (window.JsBarcode){
+  fill('bins', bins, r => `<span class="k">${esc(r[1])} • ${esc(r[2])}</span><span class="big">${esc(r[0])}</span>`);
+  fill('totes', totes, r => `<span class="big">${esc(r[1])}</span><span class="k">${esc(r[2])}</span>`);
+  fill('items', items, r => `<span class="nm">${esc(r[1])}</span><span class="k">SKU ${esc(r[2])}</span>`);
+} else {
+  document.querySelectorAll('.grid').forEach(g => g.innerHTML = '<p>Barcodes could not load. Check the internet connection and reload.</p>');
+}
+document.getElementById('pr').addEventListener('click', () => { try { window.print(); } catch(e){} });
+}
+</script>
+</body>
+</html>
