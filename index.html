@@ -172,6 +172,9 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .ctgt .ci img{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 .ctgt .cs{font-size:16px;color:#dfeaec}
 .ctgt .cs b{font-size:22px;color:#fff}
+.ctgt .ci{align-self:stretch}
+.ctgt .crow{align-self:stretch;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,.16);margin-top:10px;padding-top:10px;font-size:16px;color:#dfeaec}
+.ctgt .crow b{font-size:28px;line-height:1;color:#fff}
 .ctgt.new{animation:tgtnew 1.6s ease-out}
 @keyframes tgtnew{0%,40%{background:var(--main);box-shadow:0 0 0 3px #34d399}100%{background:rgba(255,255,255,.08);box-shadow:none}}
 .vf.hit{animation:vfhit 3s ease-out}
@@ -748,7 +751,7 @@ function camTarget(){
   if (v==='put'){ const tk = task(), c = C[tk.c];
     return {k:'put', html:`<div class="ck">Put ${tk.qty} into ${c.kind==='BOX'?'box':'tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Order ${esc(c.order)}</div>`}; }
   if (v==='item'){ const tk = task(), p = P[tk.pid];
-    return {k:'item', html:`<div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="cs"><b>${tk.qty-S.count}</b> left to scan</div>`}; }
+    return {k:'item', html:`<div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="crow"><span>Remaining</span><b>${tk.qty-S.count}</b></div>`}; }
   if (v==='reverify'){ const tot = rvLines().reduce((n,l)=>n+l.qty,0), got = rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0);
     return {k:'rv', html:`<div class="ck">Re-verify</div><div class="cv" style="font-size:32px">${esc(C[S.rv.c].label)}</div><div class="cs"><b>${got} of ${tot}</b> verified</div>`}; }
   return {k:'', html:''};
@@ -779,7 +782,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04c • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04d • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
