@@ -407,6 +407,7 @@ function addUnit(n=1, scanned=false){
   const tk = task();
   if (S.count + n > tk.qty){ toast('er', `Only ${tk.qty} needed for ${C[tk.c].label}`); return; }
   S.count += n;
+  if (scanned && S.count===tk.qty){ A.pick(); return; }   // last unit scanned: confirm "Pick N" for the picker and go to Put
   if (scanned){
     toast('ok', '+{n} unit scanned', 'pick'+S.si+'-'+S.ti);
     if (toastN>1) $toast.querySelector('span').textContent = `+${toastN} units scanned`;
@@ -419,7 +420,7 @@ function scan(raw){
   try { scan0(raw); } finally { scanning = false; }
   if (!pend) return;
   // two-tone when a pick line is complete or units went into the tote
-  const full = S.view==='item' && S.count>0 && S.count===task().qty;
+  const full = (before==='item' || before==='teal') && S.view==='put';
   snd(pend==='ok' && (full || (before==='put' && S.view!=='put')) ? 'done' : pend);
 }
 function scan0(raw){
@@ -780,8 +781,10 @@ function doScan(raw){
   const before = S.view;
   scan(raw);
   if (!camOpen) return;
-  const full = (before==='item' && S.view==='item' && S.count===task().qty) || (before==='reverify' && rvLines().every(l=>(S.rv.v[l.pid]||0)>=l.qty));
-  if (S.view!==before || full){ closeCam(); return; }
+  const full = before==='reverify' && rvLines().every(l=>(S.rv.v[l.pid]||0)>=l.qty);
+  const toPut = (before==='item' || before==='teal') && S.view==='put';   // all units scanned: keep the camera on for the tote label
+  if ((S.view!==before && !toPut) || full){ closeCam(); return; }
+  if (toPut){ const h = document.querySelector('#cam h1'); if (h) h.textContent = camTitle(); }
   const st = document.getElementById('camStat'); if (st) st.textContent = camStatus();
   const sim = document.querySelector('#camFb .sim'); if (sim) camFallback();
 }
