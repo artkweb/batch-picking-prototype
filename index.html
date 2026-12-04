@@ -157,6 +157,11 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .msheet p{margin:0 0 12px;font-size:14px;color:var(--text)}
 .mcol{display:flex;flex-direction:column;gap:10px}
 .camv{position:absolute;inset:0;z-index:30;background:#0d1f25;color:#fff;display:flex;flex-direction:column}
+#cam{position:absolute;inset:0;z-index:30}
+.camwrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;min-height:0}
+#reader{width:100%;max-height:100%}
+#reader video{width:100%!important;height:auto!important;object-fit:cover;display:block}
+#reader img{display:none}
 .vf{width:300px;height:200px;border:2px solid #fff;border-radius:12px;margin:0 auto;position:relative;overflow:hidden}
 .vf i{position:absolute;left:30px;right:30px;height:3px;background:#34d399;border-radius:2px;top:10%;animation:scan 1.6s ease-in-out infinite alternate}
 @keyframes scan{to{top:88%}}
@@ -200,11 +205,12 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
 <div class="stage">
   <div class="phone" id="phone">
     <div id="app"></div>
+    <div id="cam" hidden></div>
     <div class="toast" id="toast" role="status"></div>
   </div>
   <aside class="panel">
     <h2>Batch picking · test build</h2>
-    <p>Route with several totes, Issue and the picker menu. Works with a hardware scanner (keyboard mode): just scan. On a phone without a scanner, the camera button lets you tap a code.</p>
+    <p>Route with several totes, Issue and the picker menu. Works with a hardware scanner (keyboard mode): just scan. The camera button scans with the phone camera (allow access when asked).</p>
     <h3>Scan a code (type + Enter)</h3>
     <input id="scanIn" placeholder="e.g. A-01-02-B" autocomplete="off">
     <h3>Bins</h3><div class="kb" id="kbBins"></div>
@@ -364,7 +370,6 @@ function addUnit(n=1, scanned=false){
 }
 function scan(raw){
   const code = norm(raw); if (!code) return;
-  if (S.sheet==='cam') S.sheet = null;
   const v = S.view;
   if (v==='goto'){
     if (code===norm(cur().bin)) arrive('scan');
@@ -616,9 +621,9 @@ function vReverify(){
   if (!S.rv || !opts.includes(S.rv.c)) S.rv = {c:opts[0], v:{}};
   if (!opts.length) return `${subHdr('Re-verify batch')}<div class="body"><div class="alert"><span class="ai">${I.info}</span><div><b class="t">Nothing picked yet</b><p>Re-verify works for totes that already have picked items.</p></div></div></div>${home()}`;
   const ls = rvLines(), all = ls.every(l => (S.rv.v[l.pid]||0) >= l.qty);
-  const rows = ls.map(l => { const v = S.rv.v[l.pid]||0; return lineRow(l, `<div class="qty ${v>=l.qty?'ok':''}" style="${v>=l.qty?'':'color:var(--title)'}">${v}<small>of ${l.qty}</small></div>`); }).join('');
+  const rows = ls.map(l => { const v = S.rv.v[l.pid]||0; return `<div data-act="rvtap" data-k="${l.pid}" style="cursor:pointer">${lineRow(l, `<div class="qty ${v>=l.qty?'ok':''}" style="${v>=l.qty?'':'color:var(--title)'}">${v}<small>of ${l.qty}</small></div>`)}</div>`; }).join('');
   return `${subHdr('Re-verify batch')}<div class="body"><label class="cap" for="rvSel" style="color:var(--text)">Tote</label><select id="rvSel" style="margin-top:-8px">${opts.map(c=>`<option value="${c}" ${c===S.rv.c?'selected':''}>${C[c].label} • Order ${C[c].order}</option>`).join('')}</select>
-  ${all?`<div class="alert s"><span class="ai">${I.check}</span><div><b class="t">${C[S.rv.c].label} verified</b><p>All picked items match.</p></div></div>`:''}<div class="card">${rows}</div><p class="cap">Scan each item from the tote. Each scan counts one unit.</p></div>
+  ${all?`<div class="alert s"><span class="ai">${I.check}</span><div><b class="t">${C[S.rv.c].label} verified</b><p>All picked items match.</p></div></div>`:''}<div class="card">${rows}</div><p class="cap">Scan each item from the tote, or tap a line. Each scan or tap counts one unit.</p></div>
   <div class="foot"><button class="btn out" data-act="cam">${I.cam} Use camera</button></div>${home()}`;
 }
 function vRemove(){
@@ -643,18 +648,6 @@ function vDeleted(){
 function sheetHtml(){
   const s = S.sheet;
   if (!s) return '';
-  if (s==='cam'){
-    const v = S.view;
-    let title = 'Scan item barcode', codes = [];
-    if (v==='goto'){ title='Scan bin label'; codes = [[cur().bin,1], ...S.stops.filter(x=>x!==cur()).slice(0,1).map(x=>[x.bin,0])]; }
-    else if (v==='item'){ const p=task().pid; codes = [[P[p].upc,1], ...Object.keys(P).filter(k=>k!==p).slice(0,1).map(k=>[P[k].upc,0])]; }
-    else if (v==='put'){ title='Scan tote label'; const c=task().c; codes = [[C[c].code,1], ...Object.keys(C).filter(k=>k!==c).slice(0,1).map(k=>[C[k].code,0])]; }
-    else if (v==='reverify'){ codes = rvLines().map(l=>[P[l.pid].upc,1]); }
-    const hint = v==='goto' ? `Scan the label on bin ${cur().bin}` : v==='put' ? `Scan the label on ${C[task().c].label}` : 'Point the camera at the barcode';
-    return `<div class="camv">${sb(true)}<div class="hdr plain" style="background:transparent"><button class="sq" data-act="close" style="background:transparent;border-color:rgba(255,255,255,.3);color:#fff" aria-label="Close">${I.x}</button><h1 style="color:#fff">${title}</h1></div>
-    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px"><div class="vf"><i></i></div><p style="text-align:center;margin:0;font-size:14px">${hint}</p></div>
-    <div style="padding-bottom:24px"><p style="text-align:center;font-size:12px;color:#9cc7c3;margin:0 0 10px">Prototype: tap a code to simulate the scan</p><div class="sim">${codes.map(([c,g])=>`<button class="${g?'good':''}" data-act="simscan" data-k="${esc(c)}">${esc(c)}${g?'':' (wrong)'}</button>`).join('')}</div></div>${home(true)}</div>`;
-  }
   let inner = '';
   if (s==='menu'){
     const di = (act,icon,label,cls='') => `<button class="di ${cls}" data-act="${act}">${ic(icon,20)}<span>${label}</span><span class="x">${I.chev}</span></button>`;
@@ -667,6 +660,75 @@ function sheetHtml(){
   if (s==='rmconfirm') inner = `<h2>Remove ${plural(S.rm.length,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route. Return any picked items to the shelf.</p><div class="mcol"><button class="btn warn" data-act="rmnow">Remove ${plural(S.rm.length,'order')}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   return `<div class="scrim" data-act="scrim"><div class="msheet" role="dialog"><div class="grab"></div>${inner}</div></div>`;
 }
+
+/* ---------- camera (real on https sites, tap-a-code fallback where blocked) ---------- */
+const $cam = document.getElementById('cam');
+let qr = null, camOpen = false, lastTxt = '', lastAt = 0, libP = null;
+function loadLib(){
+  if (window.Html5Qrcode) return Promise.resolve();
+  return libP = libP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+function camTitle(){ const v = S.view; return v==='goto' ? 'Scan bin label' : v==='put' ? 'Scan tote label' : 'Scan item barcode'; }
+function camStatus(){
+  const v = S.view;
+  if (v==='goto') return `Scan the label on bin ${cur().bin}`;
+  if (v==='put') return `Scan the label on ${C[task().c].label}`;
+  if (v==='item') return `${S.count} of ${task().qty} picked • ${P[task().pid].name}`;
+  if (v==='reverify') return `${rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0)} of ${rvLines().reduce((n,l)=>n+l.qty,0)} verified`;
+  return 'Point the camera at the barcode';
+}
+function simCodes(){
+  const v = S.view;
+  if (v==='goto') return [[cur().bin,1], ...S.stops.filter(x=>x!==cur()).slice(0,1).map(x=>[x.bin,0])];
+  if (v==='item'){ const p=task().pid; return [[P[p].upc,1], ...Object.keys(P).filter(k=>k!==p).slice(0,1).map(k=>[P[k].upc,0])]; }
+  if (v==='put'){ const c=task().c; return [[C[c].code,1], ...Object.keys(C).filter(k=>k!==c).slice(0,1).map(k=>[C[k].code,0])]; }
+  if (v==='reverify') return rvLines().map(l=>[P[l.pid].upc,1]);
+  return [];
+}
+function openCam(){
+  camOpen = true; $cam.hidden = false;
+  $cam.innerHTML = `<div class="camv">${sb(true)}<div class="hdr plain" style="background:transparent"><button class="sq" data-cam="close" style="background:transparent;border-color:rgba(255,255,255,.3);color:#fff" aria-label="Close">${I.x}</button><h1 style="color:#fff">${camTitle()}</h1></div>
+  <div class="camwrap"><div id="reader"></div><div class="vf" id="vfFake"><i></i></div></div>
+  <p id="camStat" style="text-align:center;margin:12px 16px;font-size:15px;font-weight:500">${esc(camStatus())}</p>
+  <div id="camFb" style="padding-bottom:24px"><p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Starting camera…</p></div>${home(true)}</div>`;
+  loadLib().then(() => {
+    if (!camOpen) return;
+    const F = Html5QrcodeSupportedFormats;
+    qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    return qr.start({facingMode:'environment'}, {fps:12, qrbox:(w,h)=>({width:Math.floor(Math.min(w*0.86,320)), height:Math.floor(Math.min(h*0.6,180))})}, onDecode, ()=>{})
+      .then(() => { document.getElementById('vfFake')?.remove(); const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame</p>'; });
+  }).catch(() => camFallback());
+}
+function camFallback(){
+  qr = null;
+  const fb = document.getElementById('camFb'); if (!fb) return;
+  fb.innerHTML = `<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0 16px 10px">Camera isn’t available here (no permission, or the page blocks it). Tap a code to simulate the scan:</p><div class="sim">${simCodes().map(([c,g])=>`<button class="${g?'good':''}" data-cam="sim" data-k="${esc(c)}">${esc(c)}${g?'':' (wrong)'}</button>`).join('')}</div>`;
+}
+function closeCam(){
+  camOpen = false; $cam.hidden = true;
+  const q = qr; qr = null;
+  if (q) q.stop().catch(()=>{}).then(() => { try{ q.clear(); }catch(e){} $cam.innerHTML=''; }); else $cam.innerHTML = '';
+}
+function onDecode(txt){
+  const now = Date.now();
+  if (txt===lastTxt && now-lastAt < 1500) return;
+  lastTxt = txt; lastAt = now;
+  doScan(txt);
+}
+function doScan(raw){
+  const before = S.view;
+  scan(raw);
+  if (!camOpen) return;
+  const full = (before==='item' && S.view==='item' && S.count===task().qty) || (before==='reverify' && rvLines().every(l=>(S.rv.v[l.pid]||0)>=l.qty));
+  if (S.view!==before || full){ closeCam(); return; }
+  const st = document.getElementById('camStat'); if (st) st.textContent = camStatus();
+  const sim = document.querySelector('#camFb .sim'); if (sim) camFallback();
+}
+$cam.addEventListener('click', e => {
+  const b = e.target.closest('[data-cam]'); if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.cam==='close') closeCam(); else doScan(b.dataset.k);
+});
 
 /* ---------- render ---------- */
 function render(){
@@ -690,8 +752,9 @@ const A = {
   close(){ if (S.sheet){ S.sheet=null; render(); } else go(S.ret || 'goto'); },
   scrim(e){ if (e.target.classList.contains('scrim')){ S.sheet=null; render(); } },
   menu(){ S.sheet='menu'; render(); },
+  rvtap(e,el){ scan(P[el.dataset.k].upc); },
   dtog(){ S.showDone = !S.showDone; render(); },
-  cam(){ S.sheet='cam'; render(); },
+  cam(){ openCam(); },
   simscan(e,el){ scan(el.dataset.k); },
   here(){ arrive('manual'); },
   inc(){ addUnit(); }, dec(){ if (S.count>0){ S.count--; render(); } },
@@ -741,8 +804,8 @@ let buf = '', bufT = null;
 document.addEventListener('keydown', e => {
   const tag = (e.target.tagName||'').toLowerCase();
   if (tag==='textarea' || tag==='select' || (tag==='input' && e.target.id!=='scanIn')) return;
-  if (e.target.id==='scanIn'){ if (e.key==='Enter'){ scan(e.target.value); e.target.value=''; } return; }
-  if (e.key==='Enter'){ if (buf){ scan(buf); buf=''; } e.preventDefault(); return; }
+  if (e.target.id==='scanIn'){ if (e.key==='Enter'){ doScan(e.target.value); e.target.value=''; } return; }
+  if (e.key==='Enter'){ if (buf){ doScan(buf); buf=''; } e.preventDefault(); return; }
   if (e.key.length===1 && !e.ctrlKey && !e.metaKey){ buf += e.key; clearTimeout(bufT); bufT = setTimeout(()=>{ buf=''; }, 300); }
 });
 
@@ -751,7 +814,7 @@ const kb = (id, list) => { document.getElementById(id).innerHTML = list.map(([c,
 kb('kbBins', [['A-01-02-B','Zone A'],['B-03-01-A','Zone B'],['D-01-01-B','Zone D'],['D-01-01-A','Zone D (extra stock)'],['F-02-01-A','Zone F (extra stock)']]);
 kb('kbItems', Object.values(P).map(p => [p.upc, p.name]));
 kb('kbTotes', Object.values(C).map(c => [c.code, c.label]));
-document.querySelector('.panel').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) scan(b.dataset.code); });
+document.querySelector('.panel').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) doScan(b.dataset.code); });
 document.getElementById('rstBtn').addEventListener('click', () => A.restartnow());
 
 render();
