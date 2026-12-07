@@ -166,6 +166,8 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .grab{width:48px;height:4px;border-radius:2px;background:#cfd8da;margin:4px auto 12px}
 .di{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;font-size:15px;text-align:left;color:var(--title)}
 .di .x{margin-left:auto;color:var(--ann)}
+.di small{display:block;font-size:12px;color:var(--ann);margin-top:2px}
+.di:disabled{opacity:.45;cursor:default}
 .dg{border-top:1px solid var(--n200);padding:4px 0}.dg:first-of-type{border:0}
 .di.blue{color:var(--title)}.di.blue svg{color:var(--info)}
 .di.wr svg{color:var(--warn)}.di.er svg{color:var(--err)}
@@ -294,6 +296,7 @@ const IS = {
   csv:'<path d="M14 2H6A2 2 0 0 0 4 4V20A2 2 0 0 0 6 22H18A2 2 0 0 0 20 20V8L14 2ZM14 2V8H20M12 12V18M9 15L12 18L15 15"/>',
   remove:'<path d="M9 7H20M9 12H20M9 17H14M3.5 12H6.5M17 15L21 19M21 15L17 19"/>',
   restart:'<path d="M3 12A9 9 0 1 0 6 5.3L3 8M3 3V8H8"/>',
+  undo:'<path d="M9 14L4 9L9 4M4 9H15A5 5 0 0 1 15 19H11"/>',
   trash:'<path d="M3 6H21M8 6V4A2 2 0 0 1 10 2H14A2 2 0 0 1 16 4V6M19 6L18 20A2 2 0 0 1 16 22H8A2 2 0 0 1 6 20L5 6M10 11V17M14 11V17"/>'
 };
 const ic = (k, s=24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${IS[k]}</svg>`;
@@ -408,8 +411,13 @@ function snd(kind){
 
 /* ---------- flow ---------- */
 function go(v){ S.view = v; render(); }
+// Menu → "Undo last step": one step back only (no chain). A snapshot is taken right before each step is committed.
+let undoSnap = null;
+function mark(label, patch){ const c = structuredClone(S); c.sheet = null; if (patch) patch(c); undoSnap = {s:c, label}; }
+const pname = tk => P[tk.pid].name;
 function start(){ S.started = true; S.si = S.stops.findIndex(s=>todo(s).length); S.arrived=false; go('goto'); }
 function arrive(method){
+  mark(`Arrival at Bin ${cur().bin}`);
   S.arrived = true; S.method = method;
   S.ti = cur().tasks.findIndex(x=>x.st==='todo'); S.count = 0;
   toast('ok', method==='scan' ? `Bin ${cur().bin} confirmed` : `Arrival at ${cur().bin} logged`);
@@ -425,6 +433,7 @@ function nextStop(){
   go('done');
 }
 function putIn(){
+  mark(`Put ${task().qty} into ${C[task().c].label}`);
   const tk = task(); tk.st = 'done'; S.count = 0;
   const j = cur().tasks.findIndex(x=>x.st==='todo');
   if (j >= 0){ S.teal = {prev:tk, next:cur().tasks[j]}; S.ti = j; go('teal'); }
@@ -749,7 +758,10 @@ function sheetHtml(){
   let inner = '';
   if (s==='menu'){
     const di = (act,icon,label,cls='') => `<button class="di ${cls}" data-act="${act}">${ic(icon,20)}<span>${label}</span><span class="x">${I.chev}</span></button>`;
-    inner = `<div class="dg">${di('steps','steps','View steps')}${di('summary','summary','Batch summary')}${di('reverify','verify','Re-verify batch')}</div>
+    const ud = undoSnap
+      ? `<button class="di" data-act="undo">${ic('undo',20)}<span>Undo last step<small>${esc(undoSnap.label)}</small></span><span class="x">${I.chev}</span></button>`
+      : `<button class="di" disabled>${ic('undo',20)}<span>Undo last step<small>Nothing to undo</small></span></button>`;
+    inner = `<div class="dg">${ud}${di('steps','steps','View steps')}${di('summary','summary','Batch summary')}${di('reverify','verify','Re-verify batch')}</div>
     <div class="dg">${di('print','print','Print pick list','blue')}${di('print','barcode','Print batch barcode','blue')}${di('print','print','Print packing slips','blue')}${di('print','print','Print grouped packing slips','blue')}${di('csv','csv','Export CSVs','blue')}</div>
     <div class="dg">${di('remove','remove','Remove order(s)','wr')}${di('restart','restart','Restart batch','er')}${di('delete','trash','Delete batch','er')}</div>`;
   }
@@ -813,7 +825,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06m • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06n • undo</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -888,7 +900,7 @@ const A = {
   pick(){
     const tk = task(), n = S.count;
     if (!n) return;
-    if (n===tk.qty){ toast('ok', `${plural(n,'unit')} picked`); go('put'); return; }
+    if (n===tk.qty){ mark(`Pick ${n} • ${pname(tk)}`, c => { c.view='item'; c.count=0; }); toast('ok', `${plural(n,'unit')} picked`); go('put'); return; }
     S.ret = 'item'; S.iss = {kind:'item', sel:null, n:0, later:true, tk, short: tk.qty-n}; go('issue');
   },
   putin(){ if (!SCAN_ONLY) putIn(); },
@@ -899,7 +911,14 @@ const A = {
   iinc(){ S.iss.n++; render(); }, idec(){ S.iss.n--; render(); },
   later(){ S.iss.later = !S.iss.later; render(); },
   note(){ S.iss.noteOpen = true; render(); const n=document.getElementById('note'); n && n.focus(); },
-  iapply(){ const m = issueModel(); if (m && m.apply && !m.disabled) m.apply(); },
+  iapply(){ const m = issueModel(); if (m && m.apply && !m.disabled){ mark('Issue report', c => { c.view = c.ret || 'goto'; c.iss = null; }); m.apply(); } },
+  undo(){
+    if (!undoSnap) return;
+    const u = undoSnap; undoSnap = null;
+    clearTimeout(tealTimer); if (camOpen) closeCam();
+    S = u.s; S.sheet = null; render();
+    toast('in', `Undone: ${u.label}`);
+  },
   steps(){ sub('overview'); }, summary(){ sub('summary'); }, reverify(){ S.rv=null; sub('reverify'); },
   print(e,el){ S.sheet=null; render(); toast('in', `${el.textContent.trim()}: sent to printer`); },
   csv(){ S.sheet=null; render(); toast('in','CSV files exported'); },
@@ -907,6 +926,7 @@ const A = {
   rmtog(e,el){ const k=el.dataset.k; S.rm = S.rm.includes(k) ? S.rm.filter(x=>x!==k) : [...S.rm,k]; render(); },
   rmask(){ if (S.rm.length){ S.sheet='rmconfirm'; render(); } },
   rmnow(){
+    mark(`Remove ${plural(S.rm.length,'order')}`, c => { c.view = c.ret || 'goto'; c.rm = []; });
     const n = S.rm.length;
     S.stops.forEach(s => { s.tasks = s.tasks.filter(x => !S.rm.includes(x.c)); s.log = (s.log||[]).filter(x => !S.rm.includes(x.c)); });
     S.shorts = S.shorts.filter(x => !S.rm.includes(x.c));
@@ -918,7 +938,7 @@ const A = {
   },
   restart(){ S.sheet='restart'; render(); },
   delete(){ S.sheet='delete'; render(); },
-  restartnow(){ clearTimeout(tealTimer); S = fresh(); render(); toast('in','Batch restarted'); },
+  restartnow(){ clearTimeout(tealTimer); undoSnap = null; S = fresh(); render(); toast('in','Batch restarted'); },
   deletenow(){ S.sheet=null; go('deleted'); }
 };
 document.getElementById('phone').addEventListener('click', e => {
