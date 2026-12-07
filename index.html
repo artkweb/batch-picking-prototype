@@ -103,6 +103,18 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .sval b{display:block;font-size:44px;line-height:44px;font-weight:700}
 .sval span{font-size:16px;color:var(--text);line-height:24px}
 .sval.c b{color:var(--ok)}
+/* tap-to-type quantity (Figma 520:3600): dashed box = tappable; typing = blue box, hero shrinks, put zone + camera hidden, button = Done; over the need = red */
+.qbox{display:block;border:1.33px dashed #8fb0b8;border-radius:8px;padding:2px 4px 4px;cursor:text}
+.qbox.c{border-color:transparent}
+.qin{display:block;width:100%;border:0;background:transparent;text-align:center;font:700 44px/44px "Readex Pro",sans-serif;color:var(--title);padding:0;outline:none;caret-color:var(--info)}
+.qbox.c .qin{color:var(--ok)}
+.qbox span{display:block}
+.typing .qbox{border:1.5px solid var(--info);background:#fff}
+.typing .qbox.c .qin{color:var(--title)}
+.typing .qbox.over{border-color:var(--err)}
+.typing .qbox.over .qin,.typing .qbox.over span{color:var(--err)}
+.typing .hero{flex:0 0 auto;min-height:0;height:150px;padding-bottom:36px}
+.typing .put,.typing .acts .cam{display:none}
 .put{border-top:1px solid #e2e8ea;padding-top:12px;display:flex;gap:12px;align-items:center}
 .puti{width:44px;height:44px;border-radius:22px;background:var(--tint);display:grid;place-items:center;flex:none}
 .put b{display:block;font-size:22px;line-height:28px;font-weight:700}
@@ -625,9 +637,9 @@ function vItem(){
   const cls = n===q ? ' c' : '';
   return `${sb()}${topbar()}<div class="hero"><img src="${p.img}" alt=""><div class="binbar">${st.zone} • ${st.bin}</div></div>
   <div class="sheet"><div><div class="nm">${esc(p.name)}</div><div class="meta"><div><span class="mc">SKU</span>${p.sku}</div><div><span class="mc">UPC</span>${p.upcF}</div></div>${p.tags.length?`<div class="tags">${p.tags.map(g=>`<span class="chip">${g}</span>`).join('')}</div>`:''}</div>
-  <div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><div class="sval${cls}"><b>${n}</b><span>of ${q} picked</span></div><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>
+  <div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">of ${q} picked</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>
   <div class="put"><div class="puti">${I.put}</div><div><b>${c.label}</b><span>Order ${c.order}</span></div></div>
-  <div class="acts"><button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button></div></div>${home()}`;
+  <div class="acts"><button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button></div></div>${home()}`;
 }
 function vPut(){
   const c = C[task().c];
@@ -782,7 +794,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-04d • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06 • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -894,6 +906,38 @@ document.getElementById('phone').addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const f = A[el.dataset.act]; if (f){ e.stopPropagation(); f(e, el); }
 });
+
+/* tap the picked number → type it with the phone keypad (for big quantities) */
+function qState(){
+  const inp = document.getElementById('qin'); if (!inp) return null;
+  const q = task().qty, raw = inp.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+  if (raw !== inp.value) inp.value = raw;
+  const v = raw==='' ? null : parseInt(raw, 10);
+  return {inp, q, v, over: v!==null && v>q};
+}
+function qPaint(){
+  const s = qState(); if (!s) return;
+  const box = s.inp.closest('.qbox'), cap = document.getElementById('qcap'), b = document.getElementById('pickBtn');
+  box.classList.toggle('over', s.over);
+  cap.textContent = s.over ? `Only ${s.q} needed` : `of ${s.q} picked`;
+  b.textContent = 'Done'; b.dataset.act = 'qdone'; b.disabled = s.over || s.v===null;
+}
+const $phone = document.getElementById('phone');
+$phone.addEventListener('focusin', e => {
+  if (e.target.id!=='qin') return;
+  e.target.closest('.scr').classList.add('typing');
+  setTimeout(() => { try{ e.target.select(); }catch(_){} }, 0);
+  qPaint();
+});
+$phone.addEventListener('input', e => { if (e.target.id==='qin') qPaint(); });
+$phone.addEventListener('keydown', e => { if (e.target.id==='qin' && e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
+$phone.addEventListener('focusout', e => {
+  if (e.target.id!=='qin') return;
+  const s = qState();
+  if (s && s.v!==null && !s.over) S.count = s.v;   // over the need or empty → keep the old count
+  render();
+});
+A.qdone = () => { const i = document.getElementById('qin'); if (i) i.blur(); };
 
 /* hardware scanner = keyboard wedge */
 let buf = '', bufT = null;
