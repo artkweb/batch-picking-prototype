@@ -448,7 +448,7 @@ function endTeal(){ clearTimeout(tealTimer); if (S.view==='teal') go('item'); }
 
 /* ---------- defer (WR-5167): send a bin or a bin+product to the end of the route, come back after everything else ---------- */
 function deferPlan(){
-  const v = S.view, st = cur();
+  const v = S.view==='issue' ? S.ret : S.view, st = cur();
   if (!st || (v!=='goto' && v!=='item')) return null;
   const lines = v==='goto' ? todo(st) : todo(st).filter(x => x.pid===task().pid);
   const what = v==='goto' ? `Bin ${st.bin}` : P[task().pid].name;
@@ -460,6 +460,7 @@ function deferPlan(){
 }
 function deferNow(){
   const d = deferPlan(); if (!d || d.off) return;
+  if (S.view==='issue'){ S.view = S.ret; S.iss = null; }
   mark(`Defer • ${d.what}`);
   S.sheet = null;
   const st = cur();
@@ -576,9 +577,19 @@ function stopPids(st){ return [...new Set(todo(st).map(x=>x.pid))]; }
 function issueModel(){
   const i = S.iss, st = cur(), bin = st.bin;
   if (!i.sel) return null;
+  if (i.sel==='defer'){   // not a stock problem: no report, no stock change
+    const d = deferPlan();
+    if (!d || d.off) return {type:'w', title:'Can’t defer', paras:[d ? d.off + '.' : 'Nothing to defer here.'], btn:'Defer to end', disabled:true};
+    const tk = i.kind==='item' ? task() : null, part = tk && S.count;
+    const paras = i.kind==='bin'
+      ? [`You’ll come back to ${bin} after everything else on your route.`, 'Stock is not changed.']
+      : part ? [`Put ${S.count} scanned into ${C[tk.c].label} now.`, `${plural(tk.qty - S.count + d.lines.filter(x=>x!==tk).reduce((n,x)=>n+x.qty,0),'unit')} will wait until the end of your route.`]
+             : [`You’ll come back to this product after everything else on your route.`, 'Stock is not changed.'];
+    return {type:'i', title: i.kind==='bin' ? 'Bin moves to the end of your route' : 'Product moves to the end of your route', paras, btn:'Defer to end', apply(){ deferNow(); }};
+  }
   if (i.kind==='bin'){
     if (i.sel==='unreadable') return {type:'i', title:'Confirm your arrival by hand', paras:[`Your arrival at ${bin} will be logged as manual.`], btn:`I'm at ${bin}`, apply(){ arrive('manual'); }};
-    const later = (i.sel==='blocked'||i.sel==='zone') && i.later;
+    const later = i.sel==='zone' && i.later;
     const others = S.stops.filter(s => s!==st && todo(s).length && (i.sel!=='zone' || s.zone!==st.zone)).length;
     if (later){
       if (!others) return {type:'w', title:'No other stops left', paras:['This is the last stop on your route, so it cannot wait. Turn off “Come back later” to resolve it now.'], btn:'Go to next stop', disabled:true};
@@ -722,8 +733,8 @@ function vTeal(){
 function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
-    ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
-    : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty','']]);
+    ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked',''],['defer','Defer to end','']]
+    : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty',''],['defer','Defer to end','']]);
     // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
   const grid = opts.map(([k,l,f]) => `<button class="ct${i.sel===k?' sel':''}${f==='br'?' br':''}" data-act="isel" data-k="${k}" role="radio" aria-checked="${i.sel===k}"><span class="it">${ic(icon(k))}</span>${l}</button>`).join('');
@@ -736,7 +747,7 @@ function vIssue(){
     if (m.step) stepper = `<div class="stp"><button class="sbtn" data-act="idec" ${i.n>1?'':'disabled'}>${I.minus}</button><div class="sval"><b>${i.n}</b><span>${m.step.cap}</span></div><button class="sbtn" data-act="iinc" ${i.n<m.step.max?'':'disabled'}>${I.plus}</button></div>`;
     footBtn = `<button class="btn${m.danger?' danger':''}" data-act="iapply" ${m.disabled?'disabled':''}>${esc(m.btn)}</button>`;
   }
-  const later = isBin && (i.sel==='blocked'||i.sel==='zone') ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
+  const later = isBin && i.sel==='zone' ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
   const note = i.noteOpen ? `<textarea id="note" placeholder="What happened? (optional)">${esc(i.note||'')}</textarea>` : `<button class="addn" data-act="note">${I.plusS}Add note</button>`;
   const what = isBin ? `${st.zone} • ${st.bin}` : esc(P[task().pid].name);
   return `${sb()}<div class="hdr plain"><button class="sq" data-act="iback" aria-label="Back">${I.back}</button><div style="flex:1;overflow:hidden"><div class="iss-k">Issue with</div><h1>${what}</h1></div></div>
@@ -809,11 +820,7 @@ function sheetHtml(){
     const ud = undoSnap
       ? `<button class="di" data-act="undo">${ic('undo',20)}<span>Undo last step<small>${esc(undoSnap.label)}</small></span><span class="x">${I.chev}</span></button>`
       : `<button class="di" disabled>${ic('undo',20)}<span>Undo last step<small>Nothing to undo</small></span></button>`;
-    const dp = deferPlan();
-    const df = !dp ? '' : dp.off
-      ? `<button class="di" disabled>${ic('defer',20)}<span>${dp.label}<small>${esc(dp.off)}</small></span></button>`
-      : `<button class="di" data-act="defer">${ic('defer',20)}<span>${dp.label}<small>${esc(dp.what)}</small></span><span class="x">${I.chev}</span></button>`;
-    inner = `<div class="dg">${ud}${df}${di('steps','steps','View steps')}${di('summary','summary','Batch summary')}${di('reverify','verify','Re-verify batch')}</div>
+    inner = `<div class="dg">${ud}${di('steps','steps','View steps')}${di('summary','summary','Batch summary')}${di('reverify','verify','Re-verify batch')}</div>
     <div class="dg">${di('print','print','Print pick list','blue')}${di('print','barcode','Print batch barcode','blue')}${di('print','print','Print packing slips','blue')}${di('print','print','Print grouped packing slips','blue')}${di('csv','csv','Export CSVs','blue')}</div>
     <div class="dg">${di('remove','remove','Remove order(s)','wr')}${di('restart','restart','Restart batch','er')}${di('delete','trash','Delete batch','er')}</div>`;
   }
@@ -879,7 +886,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-07a • defer</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-07b • defer in issue</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
