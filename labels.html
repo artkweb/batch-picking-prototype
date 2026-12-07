@@ -45,8 +45,10 @@ h2{font-size:15px;font-weight:600;background:var(--main);color:#fff;padding:6px 
   <div class="grid" id="totes"></div>
   <h2>Products: put on the items</h2>
   <div class="grid" id="items"></div>
+  <h2>Commands: keep near the picker</h2>
+  <div class="grid" id="cmds"></div>
 
-  <p class="note">D-01-01-A and F-02-01-A are extra-stock bins: they show up only after an Issue (Item missing, Damaged, Bin empty) moves items there. Three product codes in the sample data are not valid EAN-13, so they are printed as Code 128; scanners read the same digits.</p>
+  <p class="note">D-01-01-A and F-02-01-A are extra-stock bins: they show up only after an Issue (Product missing, Product damaged, Bin empty) moves products there. Three product codes in the sample data are not valid EAN-13, so they are printed as Code 128; scanners read the same digits.</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script>
@@ -68,6 +70,7 @@ function fill(id, list, top){
 if (window.JsBarcode){
   fill('bins', bins, r => `<span class="k">${esc(r[1])} • ${esc(r[2])}</span><span class="big">${esc(r[0])}</span>`);
   fill('totes', totes, r => `<span class="big">${esc(r[1])}</span><span class="k">${esc(r[2])}</span>`);
+  fill('cmds', [['DEFER','Defer to end','Skip this bin or product, come back after the rest']], r => `<span class="big">${esc(r[1])}</span><span class="k">${esc(r[2])}</span>`);
   fill('items', items, r => `<span class="nm">${esc(r[1])}</span><span class="k">SKU ${esc(r[2])}</span>`);
 } else {
   document.querySelectorAll('.grid').forEach(g => g.innerHTML = '<p>Barcodes could not load. Check the internet connection and reload.</p>');
