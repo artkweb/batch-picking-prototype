@@ -246,12 +246,12 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
   <aside class="panel">
     <h2>Batch picking · test build</h2>
     <p>Route with several totes, Issue and the picker menu. Works with a hardware scanner (keyboard mode): just scan. The camera button scans with the phone camera (allow access when asked).</p>
-    <h3>Item counting</h3>
+    <h3>Product counting</h3>
     <div class="kb" id="modeSw"></div>
     <h3>Scan a code (type + Enter)</h3>
     <input id="scanIn" placeholder="e.g. A-01-02-B" autocomplete="off">
     <h3>Bins</h3><div class="kb" id="kbBins"></div>
-    <h3>Items (UPC)</h3><div class="kb" id="kbItems"></div>
+    <h3>Products (UPC)</h3><div class="kb" id="kbItems"></div>
     <h3>Totes</h3><div class="kb" id="kbTotes"></div>
     <p style="margin-top:14px"><a href="labels.html" target="_blank" style="color:#9cc7c3">Printable test barcodes ↗</a></p>
     <button class="rst" id="rstBtn">Restart prototype</button>
@@ -478,7 +478,7 @@ function scan0(raw){
   if (S.view==='item'){
     const pid = pidByCode(code), tk = task();
     if (pid===tk.pid) addUnit(1, true);
-    else { render(); toast('er', pid ? `Wrong item: ${P[pid].name}` : isBin(code) ? 'That’s a bin label. Scan the item barcode' : isTote(code) ? 'That’s a tote label. Scan the item first' : `Code ${raw} not found`); }
+    else { render(); toast('er', pid ? `Wrong product: ${P[pid].name}` : isBin(code) ? 'That’s a bin label. Scan the product barcode' : isTote(code) ? 'That’s a tote label. Scan the product first' : `Code ${raw} not found`); }
     return;
   }
   if (v==='put'){
@@ -502,7 +502,7 @@ function remUnits(pid){
   const tk = task();
   return todo(cur()).filter(x=>x.pid===pid).reduce((n,x)=>n+x.qty,0) - (S.arrived && tk && tk.pid===pid ? S.count : 0);
 }
-function bullets(list){ return '<ul>' + list.map(x => `<li><b>${esc(P[x.pid].name)}</b><span>${x.bin ? `Zone ${x.zone} • Bin ${x.bin} • Qty ${x.stock}` : plural(x.qty,'item')}</span></li>`).join('') + '</ul>'; }
+function bullets(list){ return '<ul>' + list.map(x => `<li><b>${esc(P[x.pid].name)}</b><span>${x.bin ? `Zone ${x.zone} • Bin ${x.bin} • Qty ${x.stock}` : plural(x.qty,'unit')}</span></li>`).join('') + '</ul>'; }
 function planMove(pids, unitsFor){
   const added = [], skipped = [];
   pids.forEach(pid => {
@@ -554,41 +554,41 @@ function issueModel(){
     const pids = [...new Set(stops.flatMap(stopPids))];
     const units = pid => stops.reduce((n,s)=>n+todo(s).filter(x=>x.pid===pid).reduce((m,x)=>m+x.qty,0),0);
     const m = planMove(pids, units);
-    const first = i.sel==='empty' ? `Inventory count for all items in Bin ${bin} will be set to 0.` : i.sel==='zone' ? `Zone ${st.zone} will be flagged as blocked.` : `Bin ${bin} will be flagged as blocked.`;
+    const first = i.sel==='empty' ? `Inventory count for all products in Bin ${bin} will be set to 0.` : i.sel==='zone' ? `Zone ${st.zone} will be flagged as blocked.` : `Bin ${bin} will be flagged as blocked.`;
     return binOutcome(m, pids.length, first, () => { stops.forEach(s => stopPids(s).forEach(pid => moveUnits(pid, todo(s).filter(x=>x.pid===pid).reduce((n,x)=>n+x.qty,0), s))); });
   }
   const tk = task(), pid = tk.pid, rem = remUnits(pid), name = P[pid].name;
   if (i.sel==='unreadable'){
     const max = tk.qty - S.count;
-    if (!max) return {type:'i', title:'All units already counted', paras:['Nothing left to verify by hand for this tote.'], btn:'Back to item', apply(){ go('item'); }};
+    if (!max) return {type:'i', title:'All units already counted', paras:['Nothing left to verify by hand for this tote.'], btn:'Back to product', apply(){ go('item'); }};
     i.n = Math.min(Math.max(i.n||max,1), max);
-    return {type:'i', title:'Pick without a scan', paras:[`${plural(i.n,'item')} will be counted as picked and logged as a manual pick.`], step:{label:'Count by hand', max, cap:`of ${max} remaining`}, btn:`Manually verify ${plural(i.n,'item')}`, apply(){ S.count += i.n; toast('in','Issue reported'); go('item'); }};
+    return {type:'i', title:'Pick without a scan', paras:[`${plural(i.n,'unit')} will be counted as picked and logged as a manual pick.`], step:{label:'Count by hand', max, cap:`of ${max} remaining`}, btn:`Manually verify ${plural(i.n,'item')}`, apply(){ S.count += i.n; toast('in','Issue reported'); go('item'); }};
   }
   if (i.sel==='over'){   // scanned more than taken (same unit twice): take scans back, at most scanned − 1
     const got = S.count, max = got - 1;
-    if (max < 1) return {type:'i', title:'Nothing to take back', paras:[got ? `Only ${plural(got,'unit')} scanned so far.` : 'No units scanned yet.'], btn:'Back to item', apply(){ go('item'); }};
+    if (max < 1) return {type:'i', title:'Nothing to take back', paras:[got ? `Only ${plural(got,'unit')} scanned so far.` : 'No units scanned yet.'], btn:'Back to product', apply(){ go('item'); }};
     i.n = Math.min(Math.max(i.n||1,1), max);
     return {type:'i', title:`Remove ${plural(i.n,'scan')}`, paras:[`Picked count goes from ${got} to ${got-i.n}.`, 'Put back any extra units you took.'], step:{label:'How many scans were extra?', max, cap:`of ${got} scanned`}, btn:`Remove ${plural(i.n,'scan')}`, apply(){ S.count = got - i.n; toast('in','Issue reported'); go('item'); }};
   }
   if (i.sel==='empty'){
     const pids = stopPids(st);
     const m = planMove(pids, p => remUnits(p));
-    return binOutcome(m, pids.length, `Inventory count for all items in Bin ${bin} will be set to 0.`, () => { pids.forEach(p => moveUnits(p, remUnits(p), st)); });
+    return binOutcome(m, pids.length, `Inventory count for all products in Bin ${bin} will be set to 0.`, () => { pids.forEach(p => moveUnits(p, remUnits(p), st)); });
   }
-  if (!rem) return {type:'i', title:'Nothing left to pick', paras:['All units of this product are already counted.'], btn:'Back to item', apply(){ go('item'); }};
+  if (!rem) return {type:'i', title:'Nothing left to pick', paras:['All units of this product are already counted.'], btn:'Back to product', apply(){ go('item'); }};
   const qtyStep = i.sel!=='missing';
   if (qtyStep) i.n = Math.min(Math.max(i.n||1,1), rem);
   const u = qtyStep ? i.n : rem;
   const step = qtyStep ? {label: i.sel==='damaged' ? 'How many are damaged?' : 'How many are wrong?', max:rem, cap:`of ${rem} remaining`} : null;
   const extraKey = bin+'|'+pid, extra = S.extra[extraKey]||0;
-  const pre = i.sel==='damaged' ? ['Put the damaged item aside.'] : i.sel==='wrong' ? [`Bin ${bin} will be sent for a recount.`] : [`Inventory count for this item in Bin ${bin} will be set to 0.`];
+  const pre = i.sel==='damaged' ? ['Put the damaged unit aside.'] : i.sel==='wrong' ? [`Bin ${bin} will be sent for a recount.`] : [`Inventory count for this product in Bin ${bin} will be set to 0.`];
   if (i.sel==='damaged' && extra >= u)
-    return {type:'i', title:`${extra} more in this bin`, paras:['Put the damaged item aside.', `Take a good one from Bin ${bin} and continue picking.`], step, btn:'Continue picking', apply(){ S.extra[extraKey] -= u; toast('in','Issue reported'); go('item'); }};
+    return {type:'i', title:`${extra} more in this bin`, paras:['Put the damaged unit aside.', `Take a good one from Bin ${bin} and continue picking.`], step, btn:'Continue picking', apply(){ S.extra[extraKey] -= u; toast('in','Issue reported'); go('item'); }};
   const m = planMove([pid], () => u);
   const doIt = () => { moveUnits(pid, u, st); toast('in','Issue reported'); resume(); };
   if (m.added.length)
     return {type:'i', title:'Stock found in another location', paras:pre, list:['New step added to your route:', m.added], step, btn:'Update steps', apply:doIt};
-  return {type:'w', title:'0 found in this warehouse', paras:pre, list:['Skipped, not found in other locations:', m.skipped], step, btn: qtyStep && u<rem ? `Skip ${plural(u,'item')}` : 'Skip this product', danger:true, apply:doIt};
+  return {type:'w', title:'0 found in this warehouse', paras:pre, list:['Skipped, not found in other locations:', m.skipped], step, btn: qtyStep && u<rem ? `Skip ${plural(u,'unit')}` : 'Skip this product', danger:true, apply:doIt};
 }
 function binOutcome(m, n, first, mutate){
   const lists = [];
@@ -667,7 +667,7 @@ function vItem(){
     : `<div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">${cap}</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>`}
   <div class="put"><div class="puti">${I.put}</div><div><b>${c.label}</b><span>Order ${c.order}</span></div></div>
   <div class="acts">${SCAN_ONLY
-    ? `<button class="btn" data-act="cam">${I.cam} Scan item</button>`
+    ? `<button class="btn" data-act="cam">${I.cam} Scan product</button>`
     : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button>`}</div></div>${home()}`;
 }
 function vPut(){
@@ -679,14 +679,14 @@ function vTeal(){
   const {prev, next} = S.teal, p = P[next.pid], c = C[next.c];
   const same = prev.pid===next.pid, sameC = prev.c===next.c;
   return `<div class="scr teal" data-act="tealgo">${sb(true)}<div class="pill">✓&nbsp; ${prev.qty} in ${C[prev.c].label}</div>
-  <div class="tc"><div class="lbl">${same?'SAME ITEM':'NEW ITEM'}</div><div class="tp"><img src="${p.img}" alt=""><b>${esc(p.name)}</b><span>${p.sku}</span></div>${I.down}<div><div class="lbl">${sameC?'SAME':'NEW'} ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div></div></div>
+  <div class="tc"><div class="lbl">${same?'SAME PRODUCT':'NEW PRODUCT'}</div><div class="tp"><img src="${p.img}" alt=""><b>${esc(p.name)}</b><span>${p.sku}</span></div>${I.down}<div><div class="lbl">${sameC?'SAME':'NEW'} ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div></div></div>
   <div class="adv"><div class="track"><i></i></div>Tap anywhere to continue</div></div>`;
 }
 function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
     ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
-    : [['missing','Item missing',''],['damaged','Damaged items',''],['over','Over scan',''],['empty','Bin empty','']]);
+    : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty','']]);
     // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
   const grid = opts.map(([k,l,f]) => `<button class="ct${i.sel===k?' sel':''}${f==='br'?' br':''}" data-act="isel" data-k="${k}" role="radio" aria-checked="${i.sel===k}"><span class="it">${ic(icon(k))}</span>${l}</button>`).join('');
@@ -728,11 +728,11 @@ function rvLines(){ return S.rv ? lines(S.rv.c).filter(l=>l.got>0).map(l=>({pid:
 function vReverify(){
   const opts = containersUsed().filter(c => lines(c).some(l=>l.got>0));
   if (!S.rv || !opts.includes(S.rv.c)) S.rv = {c:opts[0], v:{}};
-  if (!opts.length) return `${subHdr('Re-verify batch')}<div class="body"><div class="alert"><span class="ai">${I.info}</span><div><b class="t">Nothing picked yet</b><p>Re-verify works for totes that already have picked items.</p></div></div></div>${home()}`;
+  if (!opts.length) return `${subHdr('Re-verify batch')}<div class="body"><div class="alert"><span class="ai">${I.info}</span><div><b class="t">Nothing picked yet</b><p>Re-verify works for totes that already have picked units.</p></div></div></div>${home()}`;
   const ls = rvLines(), all = ls.every(l => (S.rv.v[l.pid]||0) >= l.qty);
   const rows = ls.map(l => { const v = S.rv.v[l.pid]||0; return `<div data-act="rvtap" data-k="${l.pid}" style="cursor:pointer">${lineRow(l, `<div class="qty ${v>=l.qty?'ok':''}" style="${v>=l.qty?'':'color:var(--title)'}">${v}<small>of ${l.qty}</small></div>`)}</div>`; }).join('');
   return `${subHdr('Re-verify batch')}<div class="body"><label class="cap" for="rvSel" style="color:var(--text)">Tote</label><select id="rvSel" style="margin-top:-8px">${opts.map(c=>`<option value="${c}" ${c===S.rv.c?'selected':''}>${C[c].label} • Order ${C[c].order}</option>`).join('')}</select>
-  ${all?`<div class="alert s"><span class="ai">${I.check}</span><div><b class="t">${C[S.rv.c].label} verified</b><p>All picked items match.</p></div></div>`:''}<div class="card">${rows}</div><p class="cap">Scan each item from the tote, or tap a line. Each scan or tap counts one unit.</p></div>
+  ${all?`<div class="alert s"><span class="ai">${I.check}</span><div><b class="t">${C[S.rv.c].label} verified</b><p>All picked products match.</p></div></div>`:''}<div class="card">${rows}</div><p class="cap">Scan each product from the tote, or tap a line. Each scan or tap counts one unit.</p></div>
   <div class="foot"><button class="btn out" data-act="cam">${I.cam} Use camera</button></div>${home()}`;
 }
 function vRemove(){
@@ -743,7 +743,7 @@ function vRemove(){
 }
 function vDone(){
   const T = totals();
-  const shortRows = S.shorts.length ? `<div class="h3">Short items</div><div class="card">${S.shorts.map(s => lineRow({pid:s.pid}, `<div class="qty sh">${s.qty}<small>short • ${C[s.c].label}</small></div>`)).join('')}</div>` : '';
+  const shortRows = S.shorts.length ? `<div class="h3">Short products</div><div class="card">${S.shorts.map(s => lineRow({pid:s.pid}, `<div class="qty sh">${s.qty}<small>short • ${C[s.c].label}</small></div>`)).join('')}</div>` : '';
   const conts = containersUsed().map(c => { const ls = lines(c), got = ls.reduce((n,l)=>n+l.got,0), q = ls.reduce((n,l)=>n+l.qty,0);
     return `<div class="card sumh" style="justify-content:space-between">${I.tote}<span style="flex:1">${C[c].label} • ${C[c].order}</span><span class="qty ${got===q?'ok':'sh'}" style="font-size:18px">${got}/${q}</span></div>`; }).join('');
   return `${sb()}<div class="hdr"><h1 style="padding:8px 0">Batch picked</h1></div><div class="body"><div class="donehero"><b>${T.picked} of ${T.total}</b>units picked${T.shortU?` • <span style="color:var(--warn700)">${T.shortU} short</span>`:''}</div>${shortRows}<div class="h3">Containers</div>${conts}</div>
@@ -769,7 +769,7 @@ function sheetHtml(){
   }
   if (s==='restart') inner = `<h2>Restart batch #1039?</h2><p>Are you sure you want to restart this batch? All of your progress will be lost.</p><div class="mcol"><button class="btn warn" data-act="restartnow">Restart now</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   if (s==='delete') inner = `<h2>Delete batch #1039?</h2><p>Are you sure you want to delete this batch?</p><p>Or delete the batch and reset its orders: this voids all labels, removes all scans and restarts the orders as if they were untouched.</p><div class="mcol"><button class="btn danger-out" data-act="deletenow">Delete and reset orders</button><button class="btn danger" data-act="deletenow">Delete batch</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
-  if (s==='rmconfirm') inner = `<h2>Remove ${plural(S.rm.length,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route. Return any picked items to the shelf.</p><div class="mcol"><button class="btn warn" data-act="rmnow">Remove ${plural(S.rm.length,'order')}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+  if (s==='rmconfirm') inner = `<h2>Remove ${plural(S.rm.length,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route. Return any picked units to the shelf.</p><div class="mcol"><button class="btn warn" data-act="rmnow">Remove ${plural(S.rm.length,'order')}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   return `<div class="scrim" data-act="scrim"><div class="msheet" role="dialog"><div class="grab"></div>${inner}</div></div>`;
 }
 
@@ -780,7 +780,7 @@ function loadLib(){
   if (window.Html5Qrcode) return Promise.resolve();
   return libP = libP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 }
-function camTitle(){ const v = S.view; return v==='goto' ? 'Scan bin label' : v==='put' ? 'Scan tote label' : 'Scan item barcode'; }
+function camTitle(){ const v = S.view; return v==='goto' ? 'Scan bin label' : v==='put' ? 'Scan tote label' : 'Scan product barcode'; }
 function camStatus(){
   const v = S.view;
   if (v==='goto') return `Scan the label on bin ${cur().bin}`;
@@ -827,7 +827,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06p • no wrong item</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06q • product wording</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
