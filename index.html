@@ -217,6 +217,8 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
 .kb{display:flex;flex-wrap:wrap;gap:6px}
 .kb button{border:1px solid #3f6874;border-radius:4px;padding:5px 9px;font-size:12px;color:#fff;background:#183c47}
 .kb button:hover{border-color:#8fd0c9}
+.kb a{border:1px solid #3f6874;border-radius:4px;padding:5px 9px;font-size:12px;color:#dfeaec;background:#183c47;text-decoration:none}
+.kb a.on{background:#dfeaec;color:#0e3c4d;border-color:#dfeaec;font-weight:600}
 .panel input{width:100%;height:40px;border-radius:4px;border:1px solid #3f6874;background:#0f2a32;color:#fff;padding:0 12px;font:14px "Readex Pro",sans-serif}
 .rst{margin-top:18px;border:1px solid #3f6874;border-radius:4px;padding:8px 14px;color:#fff}
 @media (max-width:900px){.panel{display:none}}
@@ -242,6 +244,8 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
   <aside class="panel">
     <h2>Batch picking · test build</h2>
     <p>Route with several totes, Issue and the picker menu. Works with a hardware scanner (keyboard mode): just scan. The camera button scans with the phone camera (allow access when asked).</p>
+    <h3>Item counting</h3>
+    <div class="kb" id="modeSw"></div>
     <h3>Scan a code (type + Enter)</h3>
     <input id="scanIn" placeholder="e.g. A-01-02-B" autocomplete="off">
     <h3>Bins</h3><div class="kb" id="kbBins"></div>
@@ -321,6 +325,8 @@ const fresh = () => ({
   view:'overview', ret:null, sheet:null, iss:null, rv:null, rm:[], teal:null
 });
 let S = fresh();
+// Batch setting "Item scans: required" → open the prototype with ?mode=scan. No +/−, no typing: only scans count.
+const SCAN_ONLY = new URLSearchParams(location.search).get('mode') === 'scan';
 let tealTimer = null;
 
 const $app = document.getElementById('app');
@@ -641,9 +647,13 @@ function vItem(){
   const cls = n===q ? ' c' : '';
   return `${sb()}${topbar()}<div class="hero"><img src="${p.img}" alt=""><div class="binbar">${st.zone} • ${st.bin}</div></div>
   <div class="sheet"><div><div class="nm">${esc(p.name)}</div><div class="meta"><div><span class="mc">SKU</span>${p.sku}</div><div><span class="mc">UPC</span>${p.upcF}</div></div>${p.tags.length?`<div class="tags">${p.tags.map(g=>`<span class="chip">${g}</span>`).join('')}</div>`:''}</div>
-  <div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">of ${q} picked</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>
+  ${SCAN_ONLY
+    ? `<div class="stp"><div class="sval${cls}"><b>${n}</b><span>of ${q} scanned</span></div></div>`
+    : `<div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">of ${q} picked</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>`}
   <div class="put"><div class="puti">${I.put}</div><div><b>${c.label}</b><span>Order ${c.order}</span></div></div>
-  <div class="acts"><button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button></div></div>${home()}`;
+  <div class="acts">${SCAN_ONLY
+    ? `<button class="btn" data-act="cam">${I.cam} Scan item</button>`
+    : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button>`}</div></div>${home()}`;
 }
 function vPut(){
   const c = C[task().c];
@@ -798,7 +808,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06g • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06h • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -869,7 +879,7 @@ const A = {
   cam(){ openCam(); },
   simscan(e,el){ scan(el.dataset.k); },
   here(){ arrive('manual'); },
-  inc(){ addUnit(); }, dec(){ if (S.count>0){ S.count--; render(); } },
+  inc(){ if (!SCAN_ONLY) addUnit(); }, dec(){ if (!SCAN_ONLY && S.count>0){ S.count--; render(); } },
   pick(){
     const tk = task(), n = S.count;
     if (!n) return;
@@ -961,6 +971,8 @@ kb('kbItems', Object.values(P).map(p => [p.upc, p.name]));
 kb('kbTotes', Object.values(C).map(c => [c.code, c.label]));
 document.querySelector('.panel').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) doScan(b.dataset.code); });
 document.getElementById('rstBtn').addEventListener('click', () => A.restartnow());
+document.getElementById('modeSw').innerHTML =
+  `<a href="./" class="${SCAN_ONLY?'':'on'}">Scan or manual</a><a href="./?mode=scan" class="${SCAN_ONLY?'on':''}">Scan only</a>`;
 
 render();
 }
