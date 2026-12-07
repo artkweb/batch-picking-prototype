@@ -564,9 +564,11 @@ function issueModel(){
     i.n = Math.min(Math.max(i.n||max,1), max);
     return {type:'i', title:'Pick without a scan', paras:[`${plural(i.n,'item')} will be counted as picked and logged as a manual pick.`], step:{label:'Count by hand', max, cap:`of ${max} remaining`}, btn:`Manually verify ${plural(i.n,'item')}`, apply(){ S.count += i.n; toast('in','Issue reported'); go('item'); }};
   }
-  if (i.sel==='over'){
-    i.n = Math.min(Math.max(i.n||1,1), 9);
-    return {type:'i', title:`Return ${plural(i.n,'item')} to Bin ${bin}`, paras:[`Bin qty: +${i.n} items. Remaining to pick: ${plural(rem,'item')}.`], step:{label:'How many extra did you take?', max:9, cap:'extra items'}, btn:'Put back & continue', apply(){ toast('in','Issue reported'); go('item'); }};
+  if (i.sel==='over'){   // scanned more than taken (same unit twice): take scans back, at most scanned − 1
+    const got = S.count, max = got - 1;
+    if (max < 1) return {type:'i', title:'Nothing to take back', paras:[got ? `Only ${plural(got,'unit')} scanned so far.` : 'No units scanned yet.'], btn:'Back to item', apply(){ go('item'); }};
+    i.n = Math.min(Math.max(i.n||1,1), max);
+    return {type:'i', title:`Remove ${plural(i.n,'scan')}`, paras:[`Picked count goes from ${got} to ${got-i.n}.`, 'Put back any extra units you took.'], step:{label:'How many scans were extra?', max, cap:`of ${got} scanned`}, btn:`Remove ${plural(i.n,'scan')}`, apply(){ S.count = got - i.n; toast('in','Issue reported'); go('item'); }};
   }
   if (i.sel==='empty'){
     const pids = stopPids(st);
@@ -683,9 +685,9 @@ function vTeal(){
 function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
-    ? [['unreadable','Barcode unreadable','br'],['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
-    : [['unreadable','Barcode unreadable','br'],['missing','Item missing',''],['damaged','Damaged items',''],['wrong','Wrong item',''],['over','Over scan',''],['empty','Bin empty','']])
-    .filter(([k]) => !(SCAN_ONLY && k==='unreadable'));   // scan-only: no manual way around a bad barcode
+    ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
+    : [['missing','Item missing',''],['damaged','Damaged items',''],['wrong','Wrong item',''],['over','Over scan',''],['empty','Bin empty','']]);
+    // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
   const grid = opts.map(([k,l,f]) => `<button class="ct${i.sel===k?' sel':''}${f==='br'?' br':''}" data-act="isel" data-k="${k}" role="radio" aria-checked="${i.sel===k}"><span class="it">${ic(icon(k))}</span>${l}</button>`).join('');
   const m = issueModel();
@@ -825,7 +827,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06n • undo</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06o • issues</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
