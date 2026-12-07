@@ -660,7 +660,7 @@ function vItem(){
 function vPut(){
   const c = C[task().c];
   return `${sb()}${topbar()}<div class="goto" style="background:var(--main50)"><div class="lbl">PUT to ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div><div class="cap" style="margin-top:8px;font-size:14px">Order ${c.order}</div></div>
-  <div class="foot"><div class="acts"><button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="putin">Put in</button></div></div>${home()}`;
+  <div class="foot"><div class="acts">${SCAN_ONLY ? `<button class="btn" data-act="cam">${I.cam} Scan ${c.kind==='BOX'?'box':'tote'}</button>` : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="putin">Put in</button>`}</div></div>${home()}`;
 }
 function vTeal(){
   const {prev, next} = S.teal, p = P[next.pid], c = C[next.c];
@@ -810,7 +810,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06i • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06j • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -888,7 +888,7 @@ const A = {
     if (n===tk.qty){ toast('ok', `${plural(n,'unit')} picked`); go('put'); return; }
     S.ret = 'item'; S.iss = {kind:'item', sel:null, n:0, later:true, tk, short: tk.qty-n}; go('issue');
   },
-  putin(){ putIn(); },
+  putin(){ if (!SCAN_ONLY) putIn(); },
   tealgo(){ endTeal(); },
   issue(){ S.ret = S.view; S.iss = {kind: S.view==='goto' ? 'bin' : 'item', sel:null, n:0, later:true, tk: task()}; go('issue'); },
   iback(){ S.iss=null; go(S.ret || 'goto'); },
