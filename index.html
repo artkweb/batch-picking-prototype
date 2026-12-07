@@ -103,8 +103,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .sval b{display:block;font-size:44px;line-height:44px;font-weight:700}
 .sval span{font-size:16px;color:var(--text);line-height:24px}
 .sval.c b{color:var(--ok)}
-/* tap-to-type quantity (Figma 520:3600): dashed box = tappable; typing = blue box, hero shrinks, put zone + camera hidden, button = Set; over the need = red */
-.qbox{display:block;border:1.33px dashed #8fb0b8;border-radius:8px;padding:2px 4px 4px;cursor:text}
+/* tap-to-type quantity (Figma 520:3600): no outline until tapped; typing = blue box, hero shrinks, put zone + camera hidden, button = Set; over the need = red */
+.qbox{display:block;border:1.33px solid transparent;border-radius:8px;padding:2px 4px 4px;cursor:text}
 .qbox.c{border-color:transparent}
 .qin{display:block;width:100%;border:0;background:transparent;text-align:center;font:700 44px/44px "Readex Pro",sans-serif;color:var(--title);padding:0;outline:none;caret-color:var(--info)}
 .qbox.c .qin{color:var(--ok)}
@@ -794,7 +794,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06b • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06c • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
