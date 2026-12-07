@@ -113,6 +113,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .qin{height:40px;margin:0}
 .typing .qbox{border-color:var(--info);background:#fff}
 .typing .qbox.c .qin{color:var(--title)}
+.typing .qbox.ok{border-color:var(--ok)}
+.typing .qbox.ok .qin{color:var(--ok)}
 .typing .qbox.over{border-color:var(--err)}
 .typing .qbox.over .qin,.typing .qbox.over span{color:var(--err)}
 .typing .hero{flex:0 0 auto;min-height:0;height:150px;padding-bottom:36px}
@@ -796,7 +798,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06e • 3 s pause</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06f • 3 s pause</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -921,6 +923,7 @@ function qPaint(){
   const s = qState(); if (!s) return;
   const box = s.inp.closest('.qbox'), cap = document.getElementById('qcap'), b = document.getElementById('pickBtn');
   box.classList.toggle('over', s.over);
+  box.classList.toggle('ok', s.v===s.q);
   cap.textContent = s.over ? `Only ${s.q} needed` : `of ${s.q} picked`;
   b.textContent = 'Set'; b.dataset.act = 'qdone'; b.disabled = s.over || s.v===null;
 }
