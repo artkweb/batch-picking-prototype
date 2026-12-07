@@ -686,7 +686,7 @@ function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
     ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
-    : [['missing','Item missing',''],['damaged','Damaged items',''],['wrong','Wrong item',''],['over','Over scan',''],['empty','Bin empty','']]);
+    : [['missing','Item missing',''],['damaged','Damaged items',''],['over','Over scan',''],['empty','Bin empty','']]);
     // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
   const grid = opts.map(([k,l,f]) => `<button class="ct${i.sel===k?' sel':''}${f==='br'?' br':''}" data-act="isel" data-k="${k}" role="radio" aria-checked="${i.sel===k}"><span class="it">${ic(icon(k))}</span>${l}</button>`).join('');
@@ -827,7 +827,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06o • issues</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-06p • no wrong item</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
