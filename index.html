@@ -345,7 +345,7 @@ const open = st => st.tasks.filter(x => x.st==='todo' || x.st==='deferred');   /
 const deferredAll = () => S.stops.flatMap(s => s.tasks.filter(x => x.st==='deferred').map(x => ({s, x})));
 const sb = (dk) => `<div class="sb${dk?' dk':''}"><span>9:41</span><svg width="66" height="14" viewBox="0 0 66 14" fill="currentColor"><rect x="0" y="9" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="13" rx="1"/><path d="M30 4.5a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM32.5 7.4a5.3 5.3 0 0 1 7 0L36 11z"/><rect x="45" y="1" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="47" y="3" width="16" height="8" rx="2"/></svg></div>`;
 const home = (dk) => `<div class="home${dk?' dk':''}"><i></i></div>`;
-const topbar = () => `<div class="topbar"><button class="tb-btn" data-act="menu">${I.kebab}Menu</button><span class="stepc">Step ${S.si+1} of ${S.stops.length}</span><button class="tb-btn iss" data-act="issue">${I.flag}Issue</button></div>`;
+const topbar = (title) => `<div class="topbar"><button class="tb-btn" data-act="menu">${I.kebab}Menu</button><span class="stepc">${title ? esc(title) : `Step ${S.si+1} of ${S.stops.length}`}</span><button class="tb-btn iss" ${title ? `style="visibility:hidden" tabindex="-1" aria-hidden="true"` : `data-act="issue"`}>${I.flag}Issue</button></div>`;
 
 /* ---------- totals ---------- */
 function allTasks(){ return S.stops.flatMap(s => s.tasks); }
@@ -589,7 +589,7 @@ function issueModel(){
   }
   if (i.kind==='bin'){
     if (i.sel==='unreadable') return {type:'i', title:'Confirm your arrival by hand', paras:[`Your arrival at ${bin} will be logged as manual.`], btn:`I'm at ${bin}`, apply(){ arrive('manual'); }};
-    const later = i.sel==='zone' && i.later;
+    const later = (i.sel==='blocked'||i.sel==='zone') && i.later;
     const others = S.stops.filter(s => s!==st && todo(s).length && (i.sel!=='zone' || s.zone!==st.zone)).length;
     if (later){
       if (!others) return {type:'w', title:'No other stops left', paras:['This is the last stop on your route, so it cannot wait. Turn off “Come back later” to resolve it now.'], btn:'Go to next stop', disabled:true};
@@ -747,7 +747,7 @@ function vIssue(){
     if (m.step) stepper = `<div class="stp"><button class="sbtn" data-act="idec" ${i.n>1?'':'disabled'}>${I.minus}</button><div class="sval"><b>${i.n}</b><span>${m.step.cap}</span></div><button class="sbtn" data-act="iinc" ${i.n<m.step.max?'':'disabled'}>${I.plus}</button></div>`;
     footBtn = `<button class="btn${m.danger?' danger':''}" data-act="iapply" ${m.disabled?'disabled':''}>${esc(m.btn)}</button>`;
   }
-  const later = isBin && i.sel==='zone' ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
+  const later = isBin && (i.sel==='blocked'||i.sel==='zone') ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
   const note = i.noteOpen ? `<textarea id="note" placeholder="What happened? (optional)">${esc(i.note||'')}</textarea>` : `<button class="addn" data-act="note">${I.plusS}Add note</button>`;
   const what = isBin ? `${st.zone} • ${st.bin}` : esc(P[task().pid].name);
   return `${sb()}<div class="hdr plain"><button class="sq" data-act="iback" aria-label="Back">${I.back}</button><div style="flex:1;overflow:hidden"><div class="iss-k">Issue with</div><h1>${what}</h1></div></div>
@@ -795,7 +795,7 @@ function vDeferred(){
     const pids = [...new Set(s.tasks.filter(x=>x.st==='deferred').map(x=>x.pid))];
     return `<div class="card"><div class="bh"><div class="ro" style="background:var(--warn50);color:var(--warn700)">${ic('defer',18)}</div><div><div class="bn">${s.zone} • ${s.bin}</div><div class="bs">${plural(pids.length,'product')}</div></div></div>${pids.map(pid => { const q = s.tasks.filter(x=>x.st==='deferred'&&x.pid===pid).reduce((n,x)=>n+x.qty,0);
       return `<div class="row"><div class="pq"><div class="ps"><img class="th" src="${P[pid].img}" alt=""><div><div class="pn">${esc(P[pid].name)}</div><div class="pc">${P[pid].sku}</div></div></div><div class="qty">${q}</div></div></div>`; }).join('')}</div>`; }).join('');
-  return `${sb()}<div class="hdr"><h1 style="padding:8px 0">Deferred products</h1></div><div class="body"><div class="alert"><span class="ai">${I.info}</span><div><b class="t">Everything else is picked</b><p>${plural(u,'unit')} left that you deferred. Pick them now, or finish and mark them short.</p></div></div>${rows}</div>
+  return `${sb()}${topbar('Deferred products')}<div class="body"><div class="alert"><span class="ai">${I.info}</span><div><b class="t">Everything else is picked</b><p>${plural(u,'unit')} left that you deferred. Pick them now, or finish and mark them short.</p></div></div>${rows}</div>
   <div class="foot"><div class="mcol" style="width:100%"><button class="btn" data-act="dpick">Pick deferred products</button><button class="btn ghost" data-act="dfin">Finish without them</button></div></div>${home()}`;
 }
 function vDone(){
@@ -886,7 +886,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08a • device camera</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08b • bin come back later</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
