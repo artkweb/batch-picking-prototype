@@ -221,6 +221,7 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
 .kb button{border:1px solid #3f6874;border-radius:4px;padding:5px 9px;font-size:12px;color:#fff;background:#183c47}
 .kb button:hover{border-color:#8fd0c9}
 .kb a{border:1px solid #3f6874;border-radius:4px;padding:5px 9px;font-size:12px;color:#dfeaec;background:#183c47;text-decoration:none}
+.kb a.off{opacity:.35;cursor:not-allowed}
 .kb a.on{background:#dfeaec;color:#0e3c4d;border-color:#dfeaec;font-weight:600}
 .panel input{width:100%;height:40px;border-radius:4px;border:1px solid #3f6874;background:#0f2a32;color:#fff;padding:0 12px;font:14px "Readex Pro",sans-serif}
 .rst{margin-top:18px;border:1px solid #3f6874;border-radius:4px;padding:8px 14px;color:#fff}
@@ -249,6 +250,10 @@ select{width:100%;height:44px;border:1px solid var(--n200);border-radius:4px;pad
     <p>Route with several totes, Issue and the picker menu. Works with a hardware scanner (keyboard mode): just scan. The camera button scans with the phone camera (allow access when asked).</p>
     <h3>Product counting</h3>
     <div class="kb" id="modeSw"></div>
+    <h3>Bin scans</h3>
+    <div class="kb" id="binSw"></div>
+    <h3>Tote scans</h3>
+    <div class="kb" id="toteSw"></div>
     <h3>Scan a code (type + Enter)</h3>
     <input id="scanIn" placeholder="e.g. A-01-02-B" autocomplete="off">
     <h3>Bins</h3><div class="kb" id="kbBins"></div>
@@ -332,7 +337,13 @@ const fresh = () => ({
 });
 let S = fresh();
 // Batch setting "Item scans: required" → open the prototype with ?mode=scan. No +/−, no typing: only scans count.
-const SCAN_ONLY = new URLSearchParams(location.search).get('mode') === 'scan';
+const QP = new URLSearchParams(location.search);
+const SCAN_ONLY = QP.get('mode') === 'scan';
+// Batch setting "Bin scans": ?bin=none → no Go to screen, the product opens with the bin on top.
+const BIN_NONE = QP.get('bin') === 'none';
+// Batch setting "Tote scans": unit = after each unit (scan only), all = once after all units (default), none = tap Put in.
+const TOTE = (q => q==='none' ? 'none' : (q==='unit' && SCAN_ONLY) ? 'unit' : 'all')(QP.get('tote'));
+const putQty = () => TOTE==='unit' ? 1 : task().qty;
 let tealTimer = null;
 
 const $app = document.getElementById('app');
@@ -415,7 +426,13 @@ function snd(kind){
 }
 
 /* ---------- flow ---------- */
-function go(v){ S.view = v; render(); }
+function go(v){
+  if (v==='goto' && BIN_NONE && cur() && todo(cur()).length){   // no bin confirmation: straight to the product
+    if (!S.arrived){ S.arrived = true; S.method = 'none'; S.ti = cur().tasks.findIndex(x=>x.st==='todo'); S.count = 0; }
+    v = 'item';
+  }
+  S.view = v; render();
+}
 // Menu → "Undo last step": one step back only (no chain). A snapshot is taken right before each step is committed.
 let undoSnap = null;
 function mark(label, patch){ const c = structuredClone(S); c.sheet = null; if (patch) patch(c); undoSnap = {s:c, label}; }
@@ -485,6 +502,7 @@ function pidByCode(code){ return Object.keys(P).find(k => norm(P[k].upc)===code 
 function addUnit(n=1, scanned=false){
   const tk = task();
   if (S.count + n > tk.qty){ toast('er', `Only ${tk.qty} needed for ${C[tk.c].label}`); return; }
+  if (scanned && TOTE==='unit'){ mark(`Unit ${S.count+1} • ${pname(tk)}`, c => { c.view='item'; }); S.count += n; toast('ok', `Scan ${C[tk.c].label}`); go('put'); return; }
   S.count += n;
   if (scanned && S.count===tk.qty){ A.pick(); return; }   // last unit scanned: confirm "Pick N" for the picker and go to Put
   if (scanned){
@@ -520,7 +538,10 @@ function scan0(raw){
   }
   if (v==='put'){
     const tk = task();
-    if (code===norm(C[tk.c].code)) { toast('ok', `${tk.qty} in ${C[tk.c].label}`); putIn(); }
+    if (code===norm(C[tk.c].code)) {
+      if (TOTE==='unit' && S.count < tk.qty){ toast('ok', `1 in ${C[tk.c].label} • ${S.count} of ${tk.qty}`); go('item'); }
+      else { toast('ok', `${tk.qty} in ${C[tk.c].label}`); putIn(); }
+    }
     else { render(); toast('er', `Wrong container. Put into ${C[tk.c].label}`); }
     return;
   }
@@ -720,8 +741,8 @@ function vItem(){
 }
 function vPut(){
   const c = C[task().c];
-  return `${sb()}${topbar()}<div class="goto" style="background:var(--main50)"><div class="lbl">PUT to ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div><div class="cap" style="margin-top:8px;font-size:14px">Order ${c.order}</div></div>
-  <div class="foot"><div class="acts">${SCAN_ONLY ? `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>` : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="putin">Put in</button>`}</div></div>${home()}`;
+  return `${sb()}${topbar()}<div class="goto" style="background:var(--main50)"><div class="lbl">PUT ${putQty()} to ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div><div class="cap" style="margin-top:8px;font-size:14px">Order ${c.order}${TOTE==='unit' ? ` • unit ${S.count} of ${task().qty}` : ''}</div></div>
+  <div class="foot"><div class="acts">${TOTE==='none' ? `<button class="btn" data-act="putin">Put in</button>` : `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>`}</div></div>${home()}`;
 }
 function vTeal(){
   const {prev, next} = S.teal, p = P[next.pid], c = C[next.c];
@@ -853,7 +874,7 @@ function camTarget(){
   const v = S.view;
   if (v==='goto') return {k:'bin', html:`<div class="ck">Bin</div><div class="cv" style="font-size:44px">${esc(cur().bin)}</div><div class="cs">Zone ${esc(cur().zone)}</div>`};
   if (v==='put'){ const tk = task(), c = C[tk.c];
-    return {k:'put', html:`<div class="ck">Put ${tk.qty} into ${c.kind==='BOX'?'box':'tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Order ${esc(c.order)}</div>`}; }
+    return {k:'put', html:`<div class="ck">Put ${putQty()} into ${c.kind==='BOX'?'box':'tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Order ${esc(c.order)}</div>`}; }
   if (v==='item'){ const tk = task(), p = P[tk.pid];
     return {k:'item', html:`<div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="crow"><span>Remaining</span><b>${tk.qty-S.count}</b></div>`}; }
   if (v==='reverify'){ const tot = rvLines().reduce((n,l)=>n+l.qty,0), got = rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0);
@@ -886,7 +907,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08c • defer product only</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08d • bin + tote settings</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -918,9 +939,10 @@ function doScan(raw){
   scan(raw);
   if (!camOpen) return;
   const full = before==='reverify' && rvLines().every(l=>(S.rv.v[l.pid]||0)>=l.qty);
-  const toPut = (before==='item' || before==='teal') && S.view==='put';   // all units scanned: keep the camera on for the tote label
-  if ((S.view!==before && !toPut) || full){ closeCam(); return; }
-  if (toPut){ const h = document.querySelector('#cam h1'); if (h) h.textContent = camTitle(); }
+  const toPut = (before==='item' || before==='teal') && S.view==='put' && TOTE!=='none';   // all units scanned: keep the camera on for the tote label
+  const back = TOTE==='unit' && before==='put' && S.view==='item';                        // unit in the tote: next unit
+  if ((S.view!==before && !toPut && !back) || full){ closeCam(); return; }
+  if (toPut || back){ const h = document.querySelector('#cam h1'); if (h) h.textContent = camTitle(); }
   paintTarget();
   const sim = document.querySelector('#camFb .sim'); if (sim) camFallback();
 }
@@ -964,7 +986,7 @@ const A = {
     if (n===tk.qty){ mark(`Pick ${n} • ${pname(tk)}`, c => { c.view='item'; c.count=0; }); toast('ok', `${plural(n,'unit')} picked`); go('put'); return; }
     S.ret = 'item'; S.iss = {kind:'item', sel:null, n:0, later:true, tk, short: tk.qty-n}; go('issue');
   },
-  putin(){ if (!SCAN_ONLY) putIn(); },
+  putin(){ if (TOTE==='none') putIn(); },
   tealgo(){ endTeal(); },
   issue(){ S.ret = S.view; S.iss = {kind: S.view==='goto' ? 'bin' : 'item', sel:null, n:0, later:true, tk: task()}; go('issue'); },
   iback(){ S.iss=null; go(S.ret || 'goto'); },
@@ -1062,8 +1084,11 @@ kb('kbTotes', Object.values(C).map(c => [c.code, c.label]));
 kb('kbCmds', [['DEFER','Defer to end']]);
 document.querySelector('.panel').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) doScan(b.dataset.code); });
 document.getElementById('rstBtn').addEventListener('click', () => A.restartnow());
-document.getElementById('modeSw').innerHTML =
-  `<a href="./" class="${SCAN_ONLY?'':'on'}">Scan or manual</a><a href="./?mode=scan" class="${SCAN_ONLY?'on':''}">Scan only</a>`;
+const cfgUrl = (k, v) => { const q = new URLSearchParams(location.search); if (v) q.set(k, v); else q.delete(k); if (k==='mode' && !v && q.get('tote')==='unit') q.delete('tote'); const t = q.toString(); return './' + (t ? '?' + t : ''); };
+const sw = (id, k, list, curV) => { document.getElementById(id).innerHTML = list.map(([v, l, off]) => off ? `<a class="off" title="Scan only">${l}</a>` : `<a href="${cfgUrl(k, v)}" class="${v===curV?'on':''}">${l}</a>`).join(''); };
+sw('modeSw', 'mode', [['', 'Scan or manual'], ['scan', 'Scan only']], SCAN_ONLY ? 'scan' : '');
+sw('binSw', 'bin', [['', SCAN_ONLY ? 'Scan to confirm' : 'Scan or I\'m here'], ['none', 'No confirmation']], BIN_NONE ? 'none' : '');
+sw('toteSw', 'tote', [['unit', 'After each unit', !SCAN_ONLY], ['', 'After all units'], ['none', 'No scan']], TOTE==='all' ? '' : TOTE);
 
 render();
 }
