@@ -153,6 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .alert li b{color:var(--info);font-weight:700}
 .alert li span{font-weight:700;display:block}
 .addn{display:flex;gap:6px;align-items:center;color:var(--main);font-size:15px;font-weight:500;padding:4px 0;align-self:flex-start}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sg{border:1px solid var(--n200);border-radius:8px;background:#fff;padding:10px 12px;text-align:left;font:inherit;color:var(--title);cursor:pointer}.sg b{display:block;font-size:15px}.sg small{display:block;font-size:12px;color:var(--ann);margin-top:2px}.sg.sel{border:2px solid var(--main);padding:9px 11px;background:var(--main50)}.sg.sel b{color:var(--main)}.sg:disabled{opacity:.45;cursor:not-allowed}
 .acode{display:flex;gap:8px}.acode input{flex:1;min-width:0;height:48px;border:1px solid var(--n200);border-radius:8px;padding:0 12px;font:600 20px/1 "Readex Pro",sans-serif;letter-spacing:4px;color:var(--title)}
 textarea{width:100%;min-height:88px;border:1px solid var(--n200);border-radius:8px;padding:10px 12px;font:16px/1.4 "Readex Pro",sans-serif;color:var(--title);resize:vertical}
 textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-offset:1px}
@@ -653,15 +654,34 @@ function issueModel(){
     const m = planMove(pids, p => remUnits(p));
     return binOutcome(m, pids.length, `Inventory count for all products in Bin ${bin} will be set to 0.`, () => { pids.forEach(p => moveUnits(p, remUnits(p), st)); });
   }
+  if (i.sel==='damaged'){
+    const got = S.count, extraKey = bin+'|'+pid, extra = S.extra[extraKey]||0;
+    const inBin = rem + extra;                       // units still lying in the bin (route need + spare)
+    if (!i.where) i.where = got ? 'hand' : 'bin';
+    if (i.where==='hand' && !got) i.where = 'bin';
+    const hand = i.where==='hand', max = hand ? got : inBin;
+    if (!max) return {type:'i', title:'Nothing in the bin', paras:['There are no units of this product left in this bin.'], btn:'Back to product', apply(){ go('item'); }};
+    i.n = Math.min(Math.max(i.n||1,1), max);
+    const u = i.n, them = u===1 ? 'unit' : 'units';
+    const short = Math.max(0, u - extra);            // units this bin can no longer cover
+    const step = {label: hand ? 'How many scanned units are damaged?' : 'How many damaged units are in the bin?', max, cap: hand ? `of ${got} scanned` : `of ${inBin} in the bin`};
+    const pre = hand
+      ? [`Picked count goes from ${got} to ${got-u}. Put the damaged ${them} aside.`, `Bin ${bin} count goes down by ${u}.`]
+      : [`Leave the damaged ${them} in the bin${got ? `. Your ${plural(got,'scanned unit')} stay` : ''}.`, `Bin ${bin} count goes down by ${u}: ${inBin-u} good left.`];
+    const cut = () => { if (hand) S.count = got - u; S.extra[extraKey] = Math.max(0, extra - u); };
+    if (!short) return {type:'i', title: hand ? `Take ${plural(u,'good unit')} from the bin` : `Enough good units in the bin`, paras:[...pre, hand ? `Scan ${u===1?'the replacement':'the replacements'} and continue picking.` : `You need ${rem}, and ${inBin-u} are good. Continue picking.`], step, btn:'Continue picking', apply(){ cut(); toast('in','Issue reported'); go('item'); }};
+    const m = planMove([pid], () => short);
+    const need = [...pre, `${plural(short,'unit')} can’t be picked from this bin.`];
+    const doIt = () => { cut(); moveUnits(pid, short, st); toast('in','Issue reported'); resume(); };
+    if (m.added.length) return {type:'i', title:'Stock found in another location', paras:need, list:['New step added to your route:', m.added], step, btn:'Update steps', apply:doIt};
+    return {type:'w', title:'0 found in this warehouse', paras:need, list:['Skipped, not found in other locations:', m.skipped], step, btn:`Skip ${plural(short,'unit')}`, danger:true, apply:doIt};
+  }
   if (!rem) return {type:'i', title:'Nothing left to pick', paras:['All units of this product are already counted.'], btn:'Back to product', apply(){ go('item'); }};
   const qtyStep = i.sel!=='missing';
   if (qtyStep) i.n = Math.min(Math.max(i.n||1,1), rem);
   const u = qtyStep ? i.n : rem;
-  const step = qtyStep ? {label: i.sel==='damaged' ? 'How many are damaged?' : 'How many are wrong?', max:rem, cap:`of ${rem} remaining`} : null;
-  const extraKey = bin+'|'+pid, extra = S.extra[extraKey]||0;
-  const pre = i.sel==='damaged' ? ['Put the damaged unit aside.'] : i.sel==='wrong' ? [`Bin ${bin} will be sent for a recount.`] : [`Inventory count for this product in Bin ${bin} will be set to 0.`];
-  if (i.sel==='damaged' && extra >= u)
-    return {type:'i', title:`${extra} more in this bin`, paras:['Put the damaged unit aside.', `Take a good one from Bin ${bin} and continue picking.`], step, btn:'Continue picking', apply(){ S.extra[extraKey] -= u; toast('in','Issue reported'); go('item'); }};
+  const step = qtyStep ? {label: 'How many are wrong?', max:rem, cap:`of ${rem} remaining`} : null;
+  const pre = i.sel==='wrong' ? [`Bin ${bin} will be sent for a recount.`] : [`Inventory count for this product in Bin ${bin} will be set to 0.`];
   const m = planMove([pid], () => u);
   const doIt = () => { moveUnits(pid, u, st); toast('in','Issue reported'); resume(); };
   if (m.added.length)
@@ -779,12 +799,13 @@ function vIssue(){
     if (m.step) stepper = `<div class="stp"><button class="sbtn" data-act="idec" ${i.n>1?'':'disabled'}>${I.minus}</button><div class="sval"><b>${i.n}</b><span>${m.step.cap}</span></div><button class="sbtn" data-act="iinc" ${i.n<m.step.max?'':'disabled'}>${I.plus}</button></div>`;
     footBtn = `<button class="btn${m.danger?' danger':''}" data-act="iapply" ${m.disabled?'disabled':''}>${esc(m.btn)}</button>`;
   }
+  const where = !isBin && i.sel==='damaged' && i.where ? `<div class="h3">Where are they?</div><div class="seg" role="radiogroup">${[['hand','In my hands','Already scanned', !S.count],['bin','In the bin','Not scanned',false]].map(([k,l,d,off]) => `<button class="sg${i.where===k?' sel':''}" data-act="iwhere" data-k="${k}" role="radio" aria-checked="${i.where===k}" ${off?'disabled':''}><b>${l}</b><small>${off?'Nothing scanned yet':d}</small></button>`).join('')}</div>` : '';
   const later = isBin && (i.sel==='blocked'||i.sel==='zone') ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
   const note = i.noteOpen ? `<textarea id="note" placeholder="What happened? (optional)">${esc(i.note||'')}</textarea>` : `<button class="addn" data-act="note">${I.plusS}Add note</button>`;
   const auth = m && m.auth ? `<div class="h3">Access code</div><div class="acode"><input id="acode" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" value="${esc(i.code||'')}" aria-label="Supervisor access code"><button class="cam" data-act="cam" aria-label="Scan supervisor badge">${I.cam}</button></div><p class="cap" style="margin:0">Type the code or scan the badge. Prototype code: 1234</p>` : '';
   const what = isBin ? `${st.zone} • ${st.bin}` : esc(P[task().pid].name);
   return `${sb()}<div class="hdr plain"><button class="sq" data-act="iback" aria-label="Back">${I.back}</button><div style="flex:1;overflow:hidden"><div class="iss-k">Issue with</div><h1>${what}</h1></div></div>
-  <div class="body">${i.short?`<div class="alert"><span class="ai">${I.info}</span><div><b class="t">${plural(task().qty-i.short,'unit')} picked, ${i.short} not</b><p>Choose what happened to the missing ${i.short===1?'unit':'units'}.</p></div></div>`:''}<div class="h3">Choose issue</div><div class="grid2" role="radiogroup">${grid}</div>${later}${alert}${auth}${m&&!m.auth?note:''}</div>
+  <div class="body">${i.short?`<div class="alert"><span class="ai">${I.info}</span><div><b class="t">${plural(task().qty-i.short,'unit')} picked, ${i.short} not</b><p>Choose what happened to the missing ${i.short===1?'unit':'units'}.</p></div></div>`:''}<div class="h3">Choose issue</div><div class="grid2" role="radiogroup">${grid}</div>${later}${where}${alert}${auth}${m&&!m.auth?note:''}</div>
   <div class="foot">${m&&m.step?stepper:''}<div class="acts">${footBtn}</div></div>${home()}`;
 }
 function containersUsed(){
@@ -921,7 +942,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08e • manual entry by approval</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08f • damaged: in hand / in bin</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -1007,7 +1028,8 @@ const A = {
   tealgo(){ endTeal(); },
   issue(){ S.ret = S.view; S.iss = {kind: S.view==='goto' ? 'bin' : 'item', sel:null, n:0, later:true, tk: task()}; go('issue'); },
   iback(){ S.iss=null; go(S.ret || 'goto'); },
-  isel(e,el){ S.iss.sel = el.dataset.k; S.iss.n = 0; render(); },
+  isel(e,el){ S.iss.sel = el.dataset.k; S.iss.n = 0; S.iss.where = null; render(); },
+  iwhere(e,el){ S.iss.where = el.dataset.k; S.iss.n = 0; render(); },
   iinc(){ S.iss.n++; render(); }, idec(){ S.iss.n--; render(); },
   later(){ S.iss.later = !S.iss.later; render(); },
   note(){ S.iss.noteOpen = true; render(); const n=document.getElementById('note'); n && n.focus(); },
