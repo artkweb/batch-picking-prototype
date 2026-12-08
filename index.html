@@ -153,6 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .alert li b{color:var(--info);font-weight:700}
 .alert li span{font-weight:700;display:block}
 .addn{display:flex;gap:6px;align-items:center;color:var(--main);font-size:15px;font-weight:500;padding:4px 0;align-self:flex-start}
+.acode{display:flex;gap:8px}.acode input{flex:1;min-width:0;height:48px;border:1px solid var(--n200);border-radius:8px;padding:0 12px;font:600 20px/1 "Readex Pro",sans-serif;letter-spacing:4px;color:var(--title)}
 textarea{width:100%;min-height:88px;border:1px solid var(--n200);border-radius:8px;padding:10px 12px;font:16px/1.4 "Readex Pro",sans-serif;color:var(--title);resize:vertical}
 textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-offset:1px}
 .tog{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--n200);border-radius:8px;padding:12px}
@@ -305,6 +306,7 @@ const IS = {
   restart:'<path d="M3 12A9 9 0 1 0 6 5.3L3 8M3 3V8H8"/>',
   defer:'<path d="M3 12H16M12 7L17 12L12 17M21 5V19"/>',
   undo:'<path d="M9 14L4 9L9 4M4 9H15A5 5 0 0 1 15 19H11"/>',
+  manual:'<path d="M3 6H21A1 1 0 0 1 22 7V17A1 1 0 0 1 21 18H3A1 1 0 0 1 2 17V7A1 1 0 0 1 3 6ZM6 10H6.01M10 10H10.01M14 10H14.01M18 10H18.01M8 14H16"/>',
   trash:'<path d="M3 6H21M8 6V4A2 2 0 0 1 10 2H14A2 2 0 0 1 16 4V6M19 6L18 20A2 2 0 0 1 16 22H8A2 2 0 0 1 6 20L5 6M10 11V17M14 11V17"/>'
 };
 const ic = (k, s=24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${IS[k]}</svg>`;
@@ -343,6 +345,7 @@ const SCAN_ONLY = QP.get('mode') === 'scan';
 const BIN_NONE = QP.get('bin') === 'none';
 // Batch setting "Tote scans": unit = after each unit (scan only), all = once after all units (default), none = tap Put in.
 const TOTE = (q => q==='none' ? 'none' : (q==='unit' && SCAN_ONLY) ? 'unit' : 'all')(QP.get('tote'));
+const MAN = () => !SCAN_ONLY || (!!S.manTk && S.manTk===task());   // scan-only: supervisor can unlock manual counting for one step
 const putQty = () => TOTE==='unit' ? 1 : task().qty;
 let tealTimer = null;
 
@@ -523,6 +526,7 @@ function scan(raw){
 function scan0(raw){
   const code = norm(raw); if (!code) return;
   const v = S.view;
+  if (v==='issue'){ if (S.iss && S.iss.sel==='manual'){ mark('Manual entry', c => { c.view='issue'; }); pend='ok'; manualOn(); } return; }
   if (code==='DEFER'){ const d = deferPlan(); if (!d) { render(); toast('er', S.view==='goto' ? 'Defer works on a product. Scan the bin first' : 'Nothing to defer here'); } else if (d.off) { render(); toast('er', d.off); } else deferNow(); return; }
   if (v==='goto'){
     if (code===norm(cur().bin)) arrive('scan');
@@ -625,6 +629,12 @@ function issueModel(){
     const first = i.sel==='empty' ? `Inventory count for all products in Bin ${bin} will be set to 0.` : i.sel==='zone' ? `Zone ${st.zone} will be flagged as blocked.` : `Bin ${bin} will be flagged as blocked.`;
     return binOutcome(m, pids.length, first, () => { stops.forEach(s => stopPids(s).forEach(pid => moveUnits(pid, todo(s).filter(x=>x.pid===pid).reduce((n,x)=>n+x.qty,0), s))); });
   }
+  if (i.sel==='manual'){
+    i.code = i.code || '';
+    return {type:'i', title:'Supervisor approval needed', paras:['Ask a supervisor to enter their access code or scan their badge.', 'Only this product switches to manual counting. The next step is scan-only again.'], auth:true, btn:'Switch to manual', disabled: i.code.length<4,
+      verify(){ if (i.code==='1234') return true; toast('er','Wrong access code'); i.code=''; render(); const a=document.getElementById('acode'); a && a.focus(); return false; },
+      apply(){ manualOn(); }};
+  }
   const tk = task(), pid = tk.pid, rem = remUnits(pid), name = P[pid].name;
   if (i.sel==='unreadable'){
     const max = tk.qty - S.count;
@@ -658,6 +668,7 @@ function issueModel(){
     return {type:'i', title:'Stock found in another location', paras:pre, list:['New step added to your route:', m.added], step, btn:'Update steps', apply:doIt};
   return {type:'w', title:'0 found in this warehouse', paras:pre, list:['Skipped, not found in other locations:', m.skipped], step, btn: qtyStep && u<rem ? `Skip ${plural(u,'unit')}` : 'Skip this product', danger:true, apply:doIt};
 }
+function manualOn(){ S.manTk = task(); S.iss = null; toast('in','Manual entry on for this product'); go('item'); }
 function binOutcome(m, n, first, mutate){
   const lists = [];
   if (m.added.length) lists.push([m.added.length>1?'New steps added to your route:':'New step added to your route:', m.added]);
@@ -730,12 +741,12 @@ function vItem(){
   const cls = n===q ? ' c' : '';
   const cap = remCap(n, q);
   return `${sb()}${topbar()}<div class="hero"><img src="${p.img}" alt=""><div class="binbar">${st.zone} • ${st.bin}</div></div>
-  <div class="sheet"><div><div class="nm">${esc(p.name)}</div><div class="meta"><div><span class="mc">SKU</span>${p.sku}</div><div><span class="mc">UPC</span>${p.upcF}</div></div>${p.tags.length?`<div class="tags">${p.tags.map(g=>`<span class="chip">${g}</span>`).join('')}</div>`:''}</div>
-  ${SCAN_ONLY
+  <div class="sheet"><div><div class="nm">${esc(p.name)}</div><div class="meta"><div><span class="mc">SKU</span>${p.sku}</div><div><span class="mc">UPC</span>${p.upcF}</div></div>${p.tags.length?`<div class="tags">${p.tags.map(g=>`<span class="chip">${g}</span>`).join('')}</div>`:''}${SCAN_ONLY&&MAN()?'<div class="tags"><span class="chip df">Manual entry • approved</span></div>':''}</div>
+  ${!MAN()
     ? `<div class="stp"><div class="sval${cls}"><b>${n}</b><span>${cap}</span></div></div>`
     : `<div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">${cap}</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>`}
   <div class="put"><div class="puti">${I.put}</div><div><b>${c.label}</b><span>Order ${c.order}</span></div></div>
-  <div class="acts">${SCAN_ONLY
+  <div class="acts">${!MAN()
     ? `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>`
     : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button>`}</div></div>${home()}`;
 }
@@ -755,7 +766,7 @@ function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
     ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
-    : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty',''],['defer','Defer to end','']]);
+    : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty',''],['defer','Defer to end',''], ...(SCAN_ONLY && !MAN() ? [['manual','Manual entry','']] : [])]);
     // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
   const grid = opts.map(([k,l,f]) => `<button class="ct${i.sel===k?' sel':''}${f==='br'?' br':''}" data-act="isel" data-k="${k}" role="radio" aria-checked="${i.sel===k}"><span class="it">${ic(icon(k))}</span>${l}</button>`).join('');
@@ -770,9 +781,10 @@ function vIssue(){
   }
   const later = isBin && (i.sel==='blocked'||i.sel==='zone') ? `<button class="tog" data-act="later"><b>Come back later<small>Move ${i.sel==='zone'?'this zone':'this bin'} to the end of your route</small></b><span class="sw${i.later?' on':''}"></span></button>` : '';
   const note = i.noteOpen ? `<textarea id="note" placeholder="What happened? (optional)">${esc(i.note||'')}</textarea>` : `<button class="addn" data-act="note">${I.plusS}Add note</button>`;
+  const auth = m && m.auth ? `<div class="h3">Access code</div><div class="acode"><input id="acode" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" value="${esc(i.code||'')}" aria-label="Supervisor access code"><button class="cam" data-act="cam" aria-label="Scan supervisor badge">${I.cam}</button></div><p class="cap" style="margin:0">Type the code or scan the badge. Prototype code: 1234</p>` : '';
   const what = isBin ? `${st.zone} • ${st.bin}` : esc(P[task().pid].name);
   return `${sb()}<div class="hdr plain"><button class="sq" data-act="iback" aria-label="Back">${I.back}</button><div style="flex:1;overflow:hidden"><div class="iss-k">Issue with</div><h1>${what}</h1></div></div>
-  <div class="body">${i.short?`<div class="alert"><span class="ai">${I.info}</span><div><b class="t">${plural(task().qty-i.short,'unit')} picked, ${i.short} not</b><p>Choose what happened to the missing ${i.short===1?'unit':'units'}.</p></div></div>`:''}<div class="h3">Choose issue</div><div class="grid2" role="radiogroup">${grid}</div>${later}${alert}${m?note:''}</div>
+  <div class="body">${i.short?`<div class="alert"><span class="ai">${I.info}</span><div><b class="t">${plural(task().qty-i.short,'unit')} picked, ${i.short} not</b><p>Choose what happened to the missing ${i.short===1?'unit':'units'}.</p></div></div>`:''}<div class="h3">Choose issue</div><div class="grid2" role="radiogroup">${grid}</div>${later}${alert}${auth}${m&&!m.auth?note:''}</div>
   <div class="foot">${m&&m.step?stepper:''}<div class="acts">${footBtn}</div></div>${home()}`;
 }
 function containersUsed(){
@@ -860,7 +872,7 @@ function loadLib(){
   if (window.Html5Qrcode) return Promise.resolve();
   return libP = libP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 }
-function camTitle(){ const v = S.view; return v==='goto' ? 'Scan bin label' : v==='put' ? 'Scan tote label' : 'Scan product barcode'; }
+function camTitle(){ const v = S.view; if (v==='issue') return 'Scan supervisor badge'; return v==='goto' ? 'Scan bin label' : v==='put' ? 'Scan tote label' : 'Scan product barcode'; }
 function camStatus(){
   const v = S.view;
   if (v==='goto') return `Scan the label on bin ${cur().bin}`;
@@ -877,6 +889,7 @@ function camTarget(){
     return {k:'put', html:`<div class="ck">Put ${putQty()} into ${c.kind==='BOX'?'box':'tote'}</div><div class="cv" style="font-size:${c.big.length>4?40:64}px">${esc(c.big)}</div><div class="cs">Order ${esc(c.order)}</div>`}; }
   if (v==='item'){ const tk = task(), p = P[tk.pid];
     return {k:'item', html:`<div class="ci">${p.img?`<img src="${p.img}" alt="">`:''}<div class="cv" style="font-size:22px;text-align:left">${esc(p.name)}</div></div><div class="crow"><span>Remaining</span><b>${tk.qty-S.count}</b></div>`}; }
+  if (v==='issue') return {k:'auth', html:`<div class="ck">Supervisor badge</div><div class="cv" style="font-size:28px">Manual entry</div><div class="cs">${esc(P[task().pid].name)}</div>`};
   if (v==='reverify'){ const tot = rvLines().reduce((n,l)=>n+l.qty,0), got = rvLines().reduce((n,l)=>n+Math.min(S.rv.v[l.pid]||0,l.qty),0);
     return {k:'rv', html:`<div class="ck">Re-verify</div><div class="cv" style="font-size:32px">${esc(C[S.rv.c].label)}</div><div class="cs"><b>${got} of ${tot}</b> verified</div>`}; }
   return {k:'', html:''};
@@ -894,6 +907,7 @@ function simCodes(){
   if (v==='item'){ const p=task().pid; return [[P[p].upc,1], ...Object.keys(P).filter(k=>k!==p).slice(0,1).map(k=>[P[k].upc,0])]; }
   if (v==='put'){ const c=task().c; return [[C[c].code,1], ...Object.keys(C).filter(k=>k!==c).slice(0,1).map(k=>[C[k].code,0])]; }
   if (v==='reverify') return rvLines().map(l=>[P[l.pid].upc,1]);
+  if (v==='issue') return [['SUP-0042',1]];
   return [];
 }
 function openCam(){
@@ -907,7 +921,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08d • bin + tote settings</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08e • manual entry by approval</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -962,6 +976,9 @@ function render(){
     $toast.classList.remove('on');
     try{ navigator.vibrate && navigator.vibrate(40); }catch(e){}
   }
+  const ac = document.getElementById('acode');
+  if (ac){ ac.addEventListener('input', e => { S.iss.code = e.target.value.trim(); const b = document.querySelector('[data-act=iapply]'); if (b) b.disabled = S.iss.code.length<4; });
+    ac.addEventListener('keydown', e => { if (e.key==='Enter' && S.iss.code.length>=4){ e.preventDefault(); A.iapply(); } }); }
   const n = document.getElementById('note'); if (n) n.addEventListener('input', e => { S.iss.note = e.target.value; });
   const r = document.getElementById('rvSel'); if (r) r.addEventListener('change', e => { S.rv = {c:e.target.value, v:{}}; render(); });
 }
@@ -979,7 +996,7 @@ const A = {
   cam(){ openCam(); },
   simscan(e,el){ scan(el.dataset.k); },
   here(){ if (!SCAN_ONLY) arrive('manual'); },
-  inc(){ if (!SCAN_ONLY) addUnit(); }, dec(){ if (!SCAN_ONLY && S.count>0){ S.count--; render(); } },
+  inc(){ if (MAN()) addUnit(); }, dec(){ if (MAN() && S.count>0){ S.count--; render(); } },
   pick(){
     const tk = task(), n = S.count;
     if (!n) return;
@@ -994,7 +1011,7 @@ const A = {
   iinc(){ S.iss.n++; render(); }, idec(){ S.iss.n--; render(); },
   later(){ S.iss.later = !S.iss.later; render(); },
   note(){ S.iss.noteOpen = true; render(); const n=document.getElementById('note'); n && n.focus(); },
-  iapply(){ const m = issueModel(); if (m && m.apply && !m.disabled){ mark('Issue report', c => { c.view = c.ret || 'goto'; c.iss = null; }); m.apply(); } },
+  iapply(){ const m = issueModel(); if (m && m.verify && !m.verify()) return; if (m && m.apply && !m.disabled){ mark('Issue report', c => { c.view = c.ret || 'goto'; c.iss = null; }); m.apply(); } },
   defer(){ deferNow(); },
   dpick(){ deferredAll().forEach(d => { d.x.st = 'todo'; d.x.dfr = true; }); S.si = -1; S.sheet = null; toast('in','Back to deferred products'); nextStop(); },
   dfin(){ S.sheet = 'dfin'; render(); },
