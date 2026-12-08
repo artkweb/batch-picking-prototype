@@ -700,7 +700,7 @@ function vGoto(){
   const st = cur();
   return `${sb()}${topbar()}<div class="goto"><div class="lbl">GO TO</div><div class="big">Zone ${st.zone}</div><div class="big">${st.bin}</div>${st.added?'<div class="chip nw" style="margin-top:12px">Added step</div>':''}${todo(st).some(x=>x.dfr)?'<div class="chip df" style="margin-top:12px">Deferred</div>':''}</div>
   <div class="foot"><div class="acts">${SCAN_ONLY
-    ? `<button class="btn" data-act="cam">${I.cam} Scan bin</button>`
+    ? `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>`
     : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="here">I'm here</button>`}</div></div>${home()}`;
 }
 const remCap = (n, q) => n>=q ? 'All picked' : `${q-n} remaining`;
@@ -715,13 +715,13 @@ function vItem(){
     : `<div class="stp"><button class="sbtn" data-act="dec" ${n?'':'disabled'} aria-label="Minus">${I.minus}</button><label class="sval qbox${cls}"><input class="qin" id="qin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${n}" aria-label="Picked quantity, tap to type"><span id="qcap">${cap}</span></label><button class="sbtn" data-act="inc" ${n<q?'':'disabled'} aria-label="Plus">${I.plus}</button></div>`}
   <div class="put"><div class="puti">${I.put}</div><div><b>${c.label}</b><span>Order ${c.order}</span></div></div>
   <div class="acts">${SCAN_ONLY
-    ? `<button class="btn" data-act="cam">${I.cam} Scan product</button>`
+    ? `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>`
     : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" id="pickBtn" data-act="pick" ${n?'':'disabled'}>${n?`Pick ${n}`:'Pick'}</button>`}</div></div>${home()}`;
 }
 function vPut(){
   const c = C[task().c];
   return `${sb()}${topbar()}<div class="goto" style="background:var(--main50)"><div class="lbl">PUT to ${c.kind}</div><div class="huge" style="${c.big.length>4?'font-size:56px;line-height:64px':''}">${c.big}</div><div class="cap" style="margin-top:8px;font-size:14px">Order ${c.order}</div></div>
-  <div class="foot"><div class="acts">${SCAN_ONLY ? `<button class="btn" data-act="cam">${I.cam} Scan ${c.kind==='BOX'?'box':'tote'}</button>` : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="putin">Put in</button>`}</div></div>${home()}`;
+  <div class="foot"><div class="acts">${SCAN_ONLY ? `<button class="btn out" data-act="cam">${I.cam} Use device camera</button>` : `<button class="cam" data-act="cam" aria-label="Scan with camera">${I.cam}</button><button class="btn" data-act="putin">Put in</button>`}</div></div>${home()}`;
 }
 function vTeal(){
   const {prev, next} = S.teal, p = P[next.pid], c = C[next.c];
@@ -886,7 +886,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-07b • defer in issue</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08a • device camera</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
