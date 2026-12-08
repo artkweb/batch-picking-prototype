@@ -446,10 +446,10 @@ function putIn(){
 }
 function endTeal(){ clearTimeout(tealTimer); if (S.view==='teal') go('item'); }
 
-/* ---------- defer (WR-5167): send a bin or a bin+product to the end of the route, come back after everything else ---------- */
+/* ---------- defer (WR-5167): send a bin+product to the end of the route (product only; bins use Bin blocked › Come back later), come back after everything else ---------- */
 function deferPlan(){
   const v = S.view==='issue' ? S.ret : S.view, st = cur();
-  if (!st || (v!=='goto' && v!=='item')) return null;
+  if (!st || v!=='item') return null;
   const lines = v==='goto' ? todo(st) : todo(st).filter(x => x.pid===task().pid);
   const what = v==='goto' ? `Bin ${st.bin}` : P[task().pid].name;
   const label = v==='goto' ? 'Defer bin to end' : 'Defer product to end';
@@ -505,7 +505,7 @@ function scan(raw){
 function scan0(raw){
   const code = norm(raw); if (!code) return;
   const v = S.view;
-  if (code==='DEFER'){ const d = deferPlan(); if (!d) { render(); toast('er','Nothing to defer here'); } else if (d.off) { render(); toast('er', d.off); } else deferNow(); return; }
+  if (code==='DEFER'){ const d = deferPlan(); if (!d) { render(); toast('er', S.view==='goto' ? 'Defer works on a product. Scan the bin first' : 'Nothing to defer here'); } else if (d.off) { render(); toast('er', d.off); } else deferNow(); return; }
   if (v==='goto'){
     if (code===norm(cur().bin)) arrive('scan');
     else { render(); toast('er', `Wrong bin. Go to ${cur().bin}`); }
@@ -733,7 +733,7 @@ function vTeal(){
 function vIssue(){
   const i = S.iss, isBin = i.kind==='bin', st = cur();
   const opts = (isBin
-    ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked',''],['defer','Defer to end','']]
+    ? [['blocked','Bin blocked','lock'],['empty','Bin empty',''],['zone','Zone blocked','']]
     : [['missing','Product missing',''],['damaged','Product damaged',''],['over','Over scan',''],['empty','Bin empty',''],['defer','Defer to end','']]);
     // "Barcode unreadable" removed: manual mode can already tap/type, scan-only must not bypass the scan
   const icon = k => k==='blocked'?'lock':k==='zone'?'zone':k;
@@ -886,7 +886,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08b • bin come back later</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-08c • defer product only</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
