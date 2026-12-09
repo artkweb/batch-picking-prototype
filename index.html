@@ -176,7 +176,7 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--main);outline-of
 .di.wr svg{color:var(--warn)}.di.er svg{color:var(--err)}
 .msheet h2{margin:4px 0 4px;font-size:18px}
 .msheet p{margin:0 0 12px;font-size:14px;color:var(--text)}
-.radg{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}.rad{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px;border:1px solid var(--n200);border-radius:8px;background:#fff;font:inherit;color:var(--title);cursor:pointer}.rad i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--n200);margin-top:1px}.rad.sel{border:2px solid var(--main);padding:11px}.rad.sel i{border:6px solid var(--main)}.rad b{display:block;font-size:15px}.rad small{display:block;font-size:12px;color:var(--ann);margin-top:2px}
+.radg{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}.rad{display:flex;gap:12px;align-items:center;text-align:left;width:100%;height:48px;padding:0 12px;border:1px solid var(--n200);border-radius:8px;background:#fff;font:inherit;font-size:15px;color:var(--title);cursor:pointer}.rad i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ann)}.rad.sel{border-color:var(--main)}.rad.sel i{border:6px solid var(--main)}.msheet p.radh{font-size:13px;color:var(--ann);margin:0 0 4px}
 .mcol{display:flex;flex-direction:column;gap:10px}
 .camv{position:absolute;inset:0;z-index:30;background:#0d1f25;color:#fff;display:flex;flex-direction:column}
 #cam{position:absolute;inset:0;z-index:30}
@@ -891,10 +891,10 @@ function sheetHtml(){
     const opts = [['remove','Just remove','Leaves this batch. Picked units stay with the order.'],
                   ['restart','Remove and restart','Scans are cleared. Return picked units to the shelf.'],
                   ['tag','Remove and tag','Leaves this batch and gets the removal tag from batch settings.']];
-    const rows = opts.map(([k,l,d]) => `<button class="rad${mode===k?' sel':''}" data-act="rmmode" data-k="${k}" role="radio" aria-checked="${mode===k}"><i></i><span><b>${l}</b><small>${d}</small></span></button>`).join('');
+    const rows = opts.map(([k,l,d]) => `<button class="rad${mode===k?' sel':''}" data-act="rmmode" data-k="${k}" role="radio" aria-checked="${mode===k}"><i></i><span>${l}</span></button>`).join('');
 
     const btn = mode==='restart' ? `Remove & restart ${plural(n,'order')}` : mode==='tag' ? `Remove & tag ${plural(n,'order')}` : `Remove ${plural(n,'order')}`;
-    inner = `<h2>Remove ${plural(n,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route.</p><div class="radg" role="radiogroup" aria-label="What happens to these orders?">${rows}</div><div class="mcol" style="margin-top:12px"><button class="btn warn" data-act="rmnow">${btn}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+    inner = `<h2>Remove ${plural(n,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route.</p><div class="radg" role="radiogroup" aria-label="What happens to these orders?">${rows}</div><p class="radh">${opts.find(o=>o[0]===mode)[2]}</p><div class="mcol" style="margin-top:12px"><button class="btn warn" data-act="rmnow">${btn}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
   return `<div class="scrim" data-act="scrim"><div class="msheet" role="dialog"><div class="grab"></div>${inner}</div></div>`;
 }
@@ -955,7 +955,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-09b • remove: just / restart / tag</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-09c • remove: just / restart / tag</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
