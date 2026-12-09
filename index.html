@@ -887,14 +887,14 @@ function sheetHtml(){
   if (s==='restart') inner = `<h2>Restart batch #1039?</h2><p>Are you sure you want to restart this batch? All of your progress will be lost.</p><div class="mcol"><button class="btn warn" data-act="restartnow">Restart now</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   if (s==='delete') inner = `<h2>Delete batch #1039?</h2><p>Are you sure you want to delete this batch?</p><p>Or delete the batch and reset its orders: this voids all labels, removes all scans and restarts the orders as if they were untouched.</p><div class="mcol"><button class="btn danger-out" data-act="deletenow">Delete and reset orders</button><button class="btn danger" data-act="deletenow">Delete batch</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   if (s==='rmconfirm'){
-    const n = S.rm.length, mode = S.rmMode || 'remove', tag = S.rmTag || 'Problem';
+    const n = S.rm.length, mode = S.rmMode || 'remove';
     const opts = [['remove','Just remove','Leaves this batch. Picked units stay with the order.'],
                   ['restart','Remove and restart','Scans are cleared. Return picked units to the shelf.'],
-                  ['tag','Remove and tag','Leaves this batch and gets a tag, so you can find it later.']];
+                  ['tag','Remove and tag','Leaves this batch and gets the removal tag from batch settings.']];
     const rows = opts.map(([k,l,d]) => `<button class="rad${mode===k?' sel':''}" data-act="rmmode" data-k="${k}" role="radio" aria-checked="${mode===k}"><i></i><span><b>${l}</b><small>${d}</small></span></button>`).join('');
-    const tagSel = mode==='tag' ? `<select id="rmTag" aria-label="Tag">${['Problem','Hold','Review'].map(t=>`<option${t===tag?' selected':''}>${t}</option>`).join('')}</select>` : '';
+
     const btn = mode==='restart' ? `Remove & restart ${plural(n,'order')}` : mode==='tag' ? `Remove & tag ${plural(n,'order')}` : `Remove ${plural(n,'order')}`;
-    inner = `<h2>Remove ${plural(n,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route.</p><div class="radg" role="radiogroup" aria-label="What happens to these orders?">${rows}</div>${tagSel}<div class="mcol" style="margin-top:12px"><button class="btn warn" data-act="rmnow">${btn}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+    inner = `<h2>Remove ${plural(n,'order')}?</h2><p>${S.rm.map(c=>C[c].order).join(', ')} will leave this batch. Their steps disappear from your route.</p><div class="radg" role="radiogroup" aria-label="What happens to these orders?">${rows}</div><div class="mcol" style="margin-top:12px"><button class="btn warn" data-act="rmnow">${btn}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
   return `<div class="scrim" data-act="scrim"><div class="msheet" role="dialog"><div class="grab"></div>${inner}</div></div>`;
 }
@@ -955,7 +955,7 @@ function openCam(){
     const F = Html5QrcodeSupportedFormats;
     qr = new Html5Qrcode('reader', {verbose:false, formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
     return qr.start({facingMode:'environment'}, {fps:12}, onDecode, ()=>{})
-      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-09a • remove: just / restart / tag</span></p>'; });
+      .then(() => { const fb=document.getElementById('camFb'); if (fb) fb.innerHTML = '<p style="text-align:center;font-size:13px;color:#9cc7c3;margin:0">Hold the barcode inside the frame. Next unit: move away, then show it again<br><span style="opacity:.6">build 12-09b • remove: just / restart / tag</span></p>'; });
   }).catch(() => camFallback());
   camK = ''; paintTarget();
 }
@@ -1014,7 +1014,7 @@ function render(){
   if (ac){ ac.addEventListener('input', e => { S.iss.code = e.target.value.trim(); const b = document.querySelector('[data-act=iapply]'); if (b) b.disabled = S.iss.code.length<4; });
     ac.addEventListener('keydown', e => { if (e.key==='Enter' && S.iss.code.length>=4){ e.preventDefault(); A.iapply(); } }); }
   const n = document.getElementById('note'); if (n) n.addEventListener('input', e => { S.iss.note = e.target.value; });
-  const rt = document.getElementById('rmTag'); if (rt) rt.addEventListener('change', e => { S.rmTag = e.target.value; });
+
   const r = document.getElementById('rvSel'); if (r) r.addEventListener('change', e => { S.rv = {c:e.target.value, v:{}}; render(); });
 }
 
@@ -1071,7 +1071,7 @@ const A = {
     const n = S.rm.length;
     S.stops.forEach(s => { s.tasks = s.tasks.filter(x => !S.rm.includes(x.c)); s.log = (s.log||[]).filter(x => !S.rm.includes(x.c)); });
     S.shorts = S.shorts.filter(x => !S.rm.includes(x.c));
-    const how = S.rmMode==='restart' ? ' and restarted' : S.rmMode==='tag' ? ` and tagged ${S.rmTag||'Problem'}` : '';
+    const how = S.rmMode==='restart' ? ' and restarted' : S.rmMode==='tag' ? ' and tagged' : '';
     S.rm = []; S.sheet = null; toast('in', `${plural(n,'order')} removed${how}`);
     if (!S.started){ go('overview'); return; }
     const st = cur();
